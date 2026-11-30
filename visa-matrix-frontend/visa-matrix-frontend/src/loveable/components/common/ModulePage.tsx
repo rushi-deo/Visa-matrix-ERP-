@@ -10,6 +10,7 @@ interface Props<T extends { id: string }> {
   columns: Column<T>[];
   searchKeys?: (keyof T)[];
   primaryAction?: string;
+  primaryActionDisabled?: boolean;
   onPrimaryAction?: () => void;
   rowAction?: (row: T) => React.ReactNode;
   onRowClick?: (row: T) => void;
@@ -25,6 +26,7 @@ export function ModulePage<T extends { id: string }>({
   columns,
   searchKeys,
   primaryAction = "Add new",
+  primaryActionDisabled = false,
   rowAction,
   onRowClick,
   selectedRowId,
@@ -49,6 +51,7 @@ export function ModulePage<T extends { id: string }>({
               Export
             </Button>
             <Button
+              disabled={primaryActionDisabled}
               onClick={() => {
                 console.log("ModulePage primary action clicked");
                 onPrimaryAction?.();

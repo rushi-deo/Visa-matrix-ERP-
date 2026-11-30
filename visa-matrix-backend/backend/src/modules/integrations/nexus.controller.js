@@ -76,6 +76,9 @@ const toSafeIntegrationError = (error) => {
   if (error instanceof AppError && error.statusCode === 404) {
     return new NotFoundError("ERP resource not found.");
   }
+  if (error instanceof AppError && error.statusCode === 503) {
+    return error;
+  }
   if (
     error instanceof NotFoundError ||
     error instanceof ForbiddenError ||

@@ -467,7 +467,9 @@ export function ProfileDetailPage({
   };
 
   const visibleActions =
-    profile?.actions.filter((action) => canSeeAction(action, canAccess)) ?? [];
+    entity === "lead"
+      ? []
+      : profile?.actions.filter((action) => canSeeAction(action, canAccess)) ?? [];
 
   if (loading) return <ProfileSkeleton />;
 

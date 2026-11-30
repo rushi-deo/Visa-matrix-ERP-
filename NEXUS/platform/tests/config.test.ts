@@ -51,4 +51,30 @@ describe('configuration', () => {
       NEXUS_INTERNAL_TOKEN: 'test-token',
     })).toThrowError('Invalid VISA_MATRIX_ERP_BASE_URL value');
   });
+
+  it('requires HTTPS for the ERP connector in production', () => {
+    const config = {
+      PORT: '8080',
+      LOG_LEVEL: 'info',
+      NEXUS_INTERNAL_TOKEN: 'test-token',
+    };
+
+    expect(() => validateConfig({
+      ...config,
+      NODE_ENV: 'production',
+      VISA_MATRIX_ERP_BASE_URL: 'http://erp.example.test',
+    })).toThrowError('Invalid VISA_MATRIX_ERP_BASE_URL value');
+
+    expect(validateConfig({
+      ...config,
+      NODE_ENV: 'production',
+      VISA_MATRIX_ERP_BASE_URL: 'https://erp.example.test',
+    }).visaMatrixErpBaseUrl).toBe('https://erp.example.test');
+
+    expect(validateConfig({
+      ...config,
+      NODE_ENV: 'development',
+      VISA_MATRIX_ERP_BASE_URL: 'http://erp.example.test',
+    }).visaMatrixErpBaseUrl).toBe('http://erp.example.test');
+  });
 });

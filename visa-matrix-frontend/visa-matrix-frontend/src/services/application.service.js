@@ -159,8 +159,6 @@ export async function createApplication(payload) {
     lead_source: payload.leadSource || payload.lead_source || null,
   };
 
-  console.log("FINAL INSERT PAYLOAD:", insertPayload);
-
   const { data, error } = await supabase
     .from("applications")
     .insert([insertPayload])
@@ -168,20 +166,9 @@ export async function createApplication(payload) {
     .single();
 
   if (error) {
-    console.error(
-      "Insert Error:",
-      error.message,
-      error.details,
-      error.hint,
-
-      insertPayload,
-
-      insertPayload
-    );
     throw error;
   }
 
-  console.log("Supabase application create response:", data);
   return normalizeApplication(data);
 }
 
@@ -195,10 +182,8 @@ export async function updateApplication(applicationId, payload) {
     .single();
 
   if (error) {
-    console.error("Supabase application update error:", error);
     throw error;
   }
 
-  console.log("Supabase application update response:", data);
   return normalizeApplication(data);
 }

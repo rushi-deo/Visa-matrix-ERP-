@@ -39,7 +39,6 @@ function getCustomersTable() {
 
 export async function fetchCustomers() {
   const { data, error } = await getCustomersTable().select("*");
-  console.log("Supabase customers response:", data);
 
   if (error) {
     throw error;

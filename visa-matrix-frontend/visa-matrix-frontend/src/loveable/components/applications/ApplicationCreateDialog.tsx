@@ -178,10 +178,7 @@ export function ApplicationCreateDialog({
         passport_number: passportNumber,
       };
 
-      console.log("CUSTOMER PAYLOAD", customerPayload);
-
       const customerResp = await apiClient.post("/customers", customerPayload);
-      console.log("CUSTOMER RESPONSE", customerResp);
       const customerData =
         customerResp?.data?.data ?? customerResp?.data ?? customerResp;
       const customerId = String(
@@ -199,14 +196,11 @@ export function ApplicationCreateDialog({
         travel_date: travelDate || null,
       };
 
-      console.log("APPLICATION PAYLOAD", applicationPayload);
-
       await apiClient.post(API_ENDPOINTS.applications, applicationPayload);
       toast.success("Application created");
       onCreated?.();
       close();
     } catch (err: unknown) {
-      console.error("API ERROR", err);
       const errorRecord = asApiRecord(err);
       const response = asApiRecord(errorRecord?.response);
       const responseData = response?.data;

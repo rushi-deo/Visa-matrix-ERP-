@@ -1,27 +1,18 @@
-const supabase = require("../config/supabase");
-
 class LeadService {
-  async getAllLeads() {
-    const { data, error } = await supabase
-      .from("new_applications")
-      .select("*")
-      .order("id", { ascending: false });
-
-    if (error) throw error;
-
-    return data;
+  unavailable() {
+    const error = new Error(
+      "Lead data access is disabled until record ownership and tenant isolation are verified.",
+    );
+    error.statusCode = 503;
+    throw error;
   }
 
-  async getLeadById(id) {
-    const { data, error } = await supabase
-      .from("new_applications")
-      .select("*")
-      .eq("id", id)
-      .single();
+  async getAllLeads() {
+    return this.unavailable();
+  }
 
-    if (error) throw error;
-
-    return data;
+  async getLeadById() {
+    return this.unavailable();
   }
 }
 

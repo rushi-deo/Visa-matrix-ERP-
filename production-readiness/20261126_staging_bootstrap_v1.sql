@@ -1,0 +1,18 @@
+-- BLOCKED REVIEW ARTIFACT — NOT A MIGRATION AND NOT APPLY-READY.
+--
+-- This file is intentionally comment-only. It is not located under
+-- visa-matrix-backend/backend/supabase/migrations and must not be copied there
+-- or executed.
+--
+-- A real bootstrap cannot yet be authored from repository evidence alone:
+--   * five backend migration version prefixes are duplicated;
+--   * auth/profile/role and core ERP table definitions conflict;
+--   * active backend repositories reference tables with no backend CREATE
+--     TABLE definition (including new_applications, workflow_steps,
+--     application_timeline, quotation_items, and invoice_items);
+--   * visa_fees_import has no authoritative CREATE TABLE contract;
+--   * business-table tenant policies cannot be derived without a verified
+--     identity-to-organization and ownership model.
+--
+-- See STAGING_BOOTSTRAP_REVIEW.md and STAGING_BOOTSTRAP_BLOCKERS.md.
+-- No DDL/DML, grants, or policies are proposed in this artifact.

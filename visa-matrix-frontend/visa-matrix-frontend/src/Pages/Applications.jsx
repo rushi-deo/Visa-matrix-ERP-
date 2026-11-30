@@ -43,7 +43,6 @@ export default function Applications() {
 
   const loadApplications = async () => {
     const nextApplications = await fetchApplications();
-    console.log("Applications:", nextApplications);
     setApplications(nextApplications);
 
     return nextApplications;
@@ -55,7 +54,6 @@ export default function Applications() {
     const loadCountries = async () => {
       try {
         const nextCountries = await fetchCountries();
-        console.log("Countries:", nextCountries);
 
         if (isMounted) {
           setCountries(Array.isArray(nextCountries) ? nextCountries : []);
@@ -80,7 +78,6 @@ export default function Applications() {
 
       try {
         const nextApplications = await loadApplications();
-        console.log("Applications from backend:", nextApplications);
 
         if (!isMounted) {
           return;
@@ -167,13 +164,11 @@ export default function Applications() {
         newApplication,
         currentUser,
       );
-      console.log("Application insert confirmed:", persistedApplication);
       await loadApplications(persistedApplication.id ?? newApplication.id);
       setError("");
       setShowNewModal(false);
       setPage(1);
     } catch (createError) {
-      console.error("Failed to create application:", createError);
       setError(createError.message ?? "Unable to create application.");
     }
   };
