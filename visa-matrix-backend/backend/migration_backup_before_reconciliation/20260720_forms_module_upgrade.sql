@@ -1,0 +1,2 @@
+-- The canonical form table is public.form_schemas.
+-- Form definitions and their imported JSON are managed in that existing table.
