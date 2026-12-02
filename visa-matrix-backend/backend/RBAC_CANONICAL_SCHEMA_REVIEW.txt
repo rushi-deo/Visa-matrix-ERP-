@@ -1,0 +1,2175 @@
+VISA MATRIX ERP - CANONICAL SCHEMA REVIEW
+
+
+========================================
+FILE: 20260306_admin_dashboard.sql
+========================================
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.admin_users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null unique,
+  password_hash text not null,
+  role text not null check (
+    role in (
+      'super_admin',
+      'visa_officer',
+      'documentation',
+      'accounts',
+      'marketing'
+    )
+  ),
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.admin_users enable row level security;
+
+alter table public.applications
+  add column if not exists reference_no text;
+
+with numbered_applications as (
+  select
+    id,
+    to_char(coalesce(created_at, timezone('utc', now())), 'YYYY') as ref_year,
+    row_number() over (
+      partition by to_char(coalesce(created_at, timezone('utc', now())), 'YYYY')
+      order by coalesce(created_at, timezone('utc', now())), id
+    ) as row_num
+  from public.applications
+  where reference_no is null
+)
+update public.applications as applications
+set reference_no = 'VMX-' || numbered_applications.ref_year || '-' || lpad(numbered_applications.row_num::text, 4, '0')
+from numbered_applications
+where applications.id = numbered_applications.id;
+
+create unique index if not exists applications_reference_no_key
+  on public.applications (reference_no)
+  where reference_no is not null;
+
+insert into storage.buckets (id, name, public)
+values ('visa-documents', 'visa-documents', true)
+on conflict (id) do nothing;
+
+
+========================================
+FILE: 20260310_auth_and_erp_repair.sql
+========================================
+
+create extension if not exists pgcrypto;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+create or replace function public.ensure_updated_at_trigger(trigger_name text, table_name regclass)
+returns void
+language plpgsql
+as $$
+begin
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = trigger_name
+      and tgrelid = table_name
+  ) then
+    execute format(
+      'create trigger %I before update on %s for each row execute function public.set_updated_at()',
+      trigger_name,
+      table_name
+    );
+  end if;
+end;
+$$;
+
+create or replace function public.add_constraint_if_absent(constraint_name text, ddl text)
+returns void
+language plpgsql
+as $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = constraint_name
+  ) then
+    execute ddl;
+  end if;
+end;
+$$;
+
+create table if not exists public.roles (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text not null,
+  description text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.ensure_updated_at_trigger('set_roles_updated_at', 'public.roles');
+
+insert into public.roles (code, name, description)
+values
+  ('admin', 'Admin', 'ERP administrators'),
+  ('manager', 'Manager', 'Operations and reporting managers'),
+  ('agent', 'Agent', 'Case processing agents'),
+  ('customer', 'Customer', 'Visa applicants and customers')
+on conflict (code) do update
+set
+  name = excluded.name,
+  description = excluded.description;
+
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null,
+  email text not null unique,
+  password text not null,
+  role text not null default 'customer',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.users add column if not exists full_name text;
+alter table public.users add column if not exists email text;
+alter table public.users add column if not exists password text;
+alter table public.users add column if not exists role text default 'customer';
+alter table public.users add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.users add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+create unique index if not exists users_email_key on public.users (email);
+select public.add_constraint_if_absent(
+  'users_role_fk',
+  'alter table public.users add constraint users_role_fk foreign key (role) references public.roles(name) on update cascade'
+);
+select public.ensure_updated_at_trigger('set_users_updated_at', 'public.users');
+
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'users'
+      and column_name = 'name'
+  ) then
+    execute $sql$
+      update public.users
+      set full_name = coalesce(full_name, nullif(trim(name), ''))
+      where full_name is null or trim(full_name) = ''
+    $sql$;
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if to_regclass('public.admin_users') is not null then
+    insert into public.users (full_name, email, password, role, created_at, updated_at)
+    select
+      coalesce(nullif(trim(name), ''), lower(email)),
+      lower(email),
+      password_hash,
+      case
+        when role = 'super_admin' then 'admin'
+        when role in ('visa_officer', 'documentation') then 'agent'
+        when role in ('accounts', 'marketing') then 'manager'
+        else 'admin'
+      end,
+      coalesce(created_at, timezone('utc', now())),
+      coalesce(created_at, timezone('utc', now()))
+    from public.admin_users
+    on conflict (email) do update
+    set
+      full_name = excluded.full_name,
+      password = coalesce(public.users.password, excluded.password),
+      role = coalesce(public.users.role, excluded.role);
+  end if;
+end;
+$$;
+
+create table if not exists public.countries (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  code text,
+  iso2 text,
+  region text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.countries add column if not exists name text;
+alter table public.countries add column if not exists code text;
+alter table public.countries add column if not exists iso2 text;
+alter table public.countries add column if not exists region text;
+alter table public.countries add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.countries add column if not exists updated_at timestamptz not null default timezone('utc', now());
+select public.ensure_updated_at_trigger('set_countries_updated_at', 'public.countries');
+
+create table if not exists public.visa_types (
+  id uuid primary key default gen_random_uuid(),
+  country_id uuid,
+  name text not null,
+  code text,
+  description text,
+  processing_days integer,
+  fee numeric(12, 2),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.visa_types add column if not exists country_id uuid;
+alter table public.visa_types add column if not exists name text;
+alter table public.visa_types add column if not exists code text;
+alter table public.visa_types add column if not exists description text;
+alter table public.visa_types add column if not exists processing_days integer;
+alter table public.visa_types add column if not exists fee numeric(12, 2);
+alter table public.visa_types add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.visa_types add column if not exists updated_at timestamptz not null default timezone('utc', now());
+select public.add_constraint_if_absent(
+  'visa_types_country_fk',
+  'alter table public.visa_types add constraint visa_types_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_visa_types_updated_at', 'public.visa_types');
+
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  full_name text not null,
+  first_name text,
+  middle_name text,
+  last_name text,
+  email text,
+  phone text,
+  country_id uuid,
+  status text not null default 'active',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.customers add column if not exists user_id uuid;
+alter table public.customers add column if not exists full_name text;
+alter table public.customers add column if not exists first_name text;
+alter table public.customers add column if not exists middle_name text;
+alter table public.customers add column if not exists last_name text;
+alter table public.customers add column if not exists email text;
+alter table public.customers add column if not exists phone text;
+alter table public.customers add column if not exists country_id uuid;
+alter table public.customers add column if not exists status text default 'active';
+alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+create unique index if not exists customers_user_id_key on public.customers (user_id) where user_id is not null;
+select public.add_constraint_if_absent(
+  'customers_user_fk',
+  'alter table public.customers add constraint customers_user_fk foreign key (user_id) references public.users(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'customers_country_fk',
+  'alter table public.customers add constraint customers_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_customers_updated_at', 'public.customers');
+
+do $$
+begin
+  if to_regclass('public.profiles') is not null then
+    insert into public.customers (
+      id,
+      user_id,
+      full_name,
+      first_name,
+      middle_name,
+      last_name,
+      email,
+      phone,
+      created_at,
+      updated_at
+    )
+    select
+      id,
+      user_id,
+      coalesce(
+        nullif(trim(coalesce(full_name, name, email, '')), ''),
+        'Unknown Customer'
+      ),
+      first_name,
+      middle_name,
+      last_name,
+      email,
+      phone,
+      coalesce(created_at, timezone('utc', now())),
+      coalesce(updated_at, created_at, timezone('utc', now()))
+    from public.profiles
+    on conflict (id) do update
+    set
+      user_id = coalesce(public.customers.user_id, excluded.user_id),
+      full_name = excluded.full_name,
+      first_name = coalesce(public.customers.first_name, excluded.first_name),
+      middle_name = coalesce(public.customers.middle_name, excluded.middle_name),
+      last_name = coalesce(public.customers.last_name, excluded.last_name),
+      email = coalesce(public.customers.email, excluded.email),
+      phone = coalesce(public.customers.phone, excluded.phone),
+      updated_at = excluded.updated_at;
+  end if;
+end;
+$$;
+
+create table if not exists public.leads (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid,
+  owner_id uuid,
+  full_name text not null,
+  email text,
+  phone text,
+  source text,
+  status text not null default 'new',
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'leads_customer_fk',
+  'alter table public.leads add constraint leads_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'leads_owner_fk',
+  'alter table public.leads add constraint leads_owner_fk foreign key (owner_id) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_leads_updated_at', 'public.leads');
+
+create table if not exists public.visa_requirements (
+  id uuid primary key default gen_random_uuid(),
+  country_id uuid,
+  visa_type_id uuid,
+  title text not null,
+  description text,
+  is_required boolean not null default true,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'visa_requirements_country_fk',
+  'alter table public.visa_requirements add constraint visa_requirements_country_fk foreign key (country_id) references public.countries(id) on delete cascade'
+);
+select public.add_constraint_if_absent(
+  'visa_requirements_visa_type_fk',
+  'alter table public.visa_requirements add constraint visa_requirements_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete cascade'
+);
+select public.ensure_updated_at_trigger('set_visa_requirements_updated_at', 'public.visa_requirements');
+
+create table if not exists public.applications (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid,
+  user_id uuid,
+  profile_id uuid,
+  country_id uuid,
+  visa_type_id uuid,
+  visa_type text,
+  status text not null default 'Submitted',
+  payment_status text not null default 'pending',
+  reference_no text,
+  travel_date date,
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.applications add column if not exists customer_id uuid;
+alter table public.applications add column if not exists user_id uuid;
+alter table public.applications add column if not exists profile_id uuid;
+alter table public.applications add column if not exists country_id uuid;
+alter table public.applications add column if not exists visa_type_id uuid;
+alter table public.applications add column if not exists visa_type text;
+alter table public.applications add column if not exists status text default 'Submitted';
+alter table public.applications add column if not exists payment_status text default 'pending';
+alter table public.applications add column if not exists reference_no text;
+alter table public.applications add column if not exists travel_date date;
+alter table public.applications add column if not exists notes text;
+alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.applications
+set customer_id = coalesce(customer_id, profile_id)
+where customer_id is null
+  and profile_id is not null;
+
+update public.applications
+set profile_id = coalesce(profile_id, customer_id)
+where profile_id is null
+  and customer_id is not null;
+
+create unique index if not exists applications_reference_no_key
+  on public.applications (reference_no)
+  where reference_no is not null;
+
+select public.add_constraint_if_absent(
+  'applications_customer_fk',
+  'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'applications_user_fk',
+  'alter table public.applications add constraint applications_user_fk foreign key (user_id) references public.users(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'applications_profile_fk',
+  'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'applications_country_fk',
+  'alter table public.applications add constraint applications_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'applications_visa_type_fk',
+  'alter table public.applications add constraint applications_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_applications_updated_at', 'public.applications');
+
+create table if not exists public.documents (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  file_url text not null,
+  document_type text,
+  document_name text,
+  status text not null default 'pending',
+  verified_by uuid,
+  uploaded_at timestamptz not null default timezone('utc', now()),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.documents add column if not exists application_id uuid;
+alter table public.documents add column if not exists file_url text;
+alter table public.documents add column if not exists document_type text;
+alter table public.documents add column if not exists document_name text;
+alter table public.documents add column if not exists status text default 'pending';
+alter table public.documents add column if not exists verified_by uuid;
+alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+select public.add_constraint_if_absent(
+  'documents_application_fk',
+  'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+);
+select public.add_constraint_if_absent(
+  'documents_verified_by_fk',
+  'alter table public.documents add constraint documents_verified_by_fk foreign key (verified_by) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_documents_updated_at', 'public.documents');
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  amount numeric(12, 2) not null default 0,
+  currency text not null default 'INR',
+  payment_status text not null default 'pending',
+  payment_method text,
+  provider_ref text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.payments add column if not exists application_id uuid;
+alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+alter table public.payments add column if not exists currency text not null default 'INR';
+alter table public.payments add column if not exists payment_status text not null default 'pending';
+alter table public.payments add column if not exists payment_method text;
+alter table public.payments add column if not exists provider_ref text;
+alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+select public.add_constraint_if_absent(
+  'payments_application_fk',
+  'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+);
+select public.ensure_updated_at_trigger('set_payments_updated_at', 'public.payments');
+
+do $$
+begin
+  if to_regclass('public.payment_detail') is not null then
+    insert into public.payments (
+      id,
+      application_id,
+      amount,
+      currency,
+      payment_status,
+      payment_method,
+      provider_ref,
+      created_at,
+      updated_at
+    )
+    select
+      id,
+      application_id,
+      coalesce(amount, 0),
+      coalesce(currency, 'INR'),
+      coalesce(payment_status, 'pending'),
+      payment_method,
+      provider_ref,
+      coalesce(created_at, timezone('utc', now())),
+      coalesce(updated_at, created_at, timezone('utc', now()))
+    from public.payment_detail
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;
+
+create table if not exists public.invoices (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  customer_id uuid,
+  invoice_no text unique,
+  subtotal numeric(12, 2) not null default 0,
+  tax_amount numeric(12, 2) not null default 0,
+  total_amount numeric(12, 2) not null default 0,
+  status text not null default 'draft',
+  due_date date,
+  paid_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'invoices_application_fk',
+  'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'invoices_customer_fk',
+  'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_invoices_updated_at', 'public.invoices');
+
+create table if not exists public.workflows (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  module text not null,
+  trigger_event text,
+  config jsonb not null default '{}'::jsonb,
+  is_active boolean not null default true,
+  created_by uuid,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'workflows_created_by_fk',
+  'alter table public.workflows add constraint workflows_created_by_fk foreign key (created_by) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_workflows_updated_at', 'public.workflows');
+
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  workflow_id uuid,
+  assigned_to uuid,
+  title text not null,
+  description text,
+  status text not null default 'open',
+  priority text not null default 'medium',
+  due_at timestamptz,
+  completed_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'tasks_application_fk',
+  'alter table public.tasks add constraint tasks_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+);
+select public.add_constraint_if_absent(
+  'tasks_workflow_fk',
+  'alter table public.tasks add constraint tasks_workflow_fk foreign key (workflow_id) references public.workflows(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'tasks_assigned_to_fk',
+  'alter table public.tasks add constraint tasks_assigned_to_fk foreign key (assigned_to) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_tasks_updated_at', 'public.tasks');
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  title text not null,
+  message text not null,
+  type text,
+  status text not null default 'unread',
+  read_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'notifications_user_fk',
+  'alter table public.notifications add constraint notifications_user_fk foreign key (user_id) references public.users(id) on delete cascade'
+);
+select public.ensure_updated_at_trigger('set_notifications_updated_at', 'public.notifications');
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  customer_id uuid,
+  sender_id uuid,
+  recipient_id uuid,
+  channel text,
+  subject text,
+  content text not null,
+  status text not null default 'logged',
+  sent_at timestamptz not null default timezone('utc', now()),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'messages_application_fk',
+  'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'messages_customer_fk',
+  'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'messages_sender_fk',
+  'alter table public.messages add constraint messages_sender_fk foreign key (sender_id) references public.users(id) on delete set null'
+);
+select public.add_constraint_if_absent(
+  'messages_recipient_fk',
+  'alter table public.messages add constraint messages_recipient_fk foreign key (recipient_id) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_messages_updated_at', 'public.messages');
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  generated_by uuid,
+  name text not null,
+  report_type text not null,
+  parameters jsonb not null default '{}'::jsonb,
+  file_url text,
+  status text not null default 'queued',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'reports_generated_by_fk',
+  'alter table public.reports add constraint reports_generated_by_fk foreign key (generated_by) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_reports_updated_at', 'public.reports');
+
+create table if not exists public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  entity_type text not null,
+  entity_id uuid,
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  ip_address text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.add_constraint_if_absent(
+  'audit_logs_user_fk',
+  'alter table public.audit_logs add constraint audit_logs_user_fk foreign key (user_id) references public.users(id) on delete set null'
+);
+select public.ensure_updated_at_trigger('set_audit_logs_updated_at', 'public.audit_logs');
+
+insert into storage.buckets (id, name, public)
+values ('visa-documents', 'visa-documents', true)
+on conflict (id) do nothing;
+
+
+========================================
+FILE: 20260311_visa_matrix_erp_core.sql
+========================================
+
+create extension if not exists pgcrypto;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+create or replace function public.ensure_updated_at_trigger(trigger_name text, table_name regclass)
+returns void
+language plpgsql
+as $$
+begin
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = trigger_name
+      and tgrelid = table_name
+  ) then
+    execute format(
+      'create trigger %I before update on %s for each row execute function public.set_updated_at()',
+      trigger_name,
+      table_name
+    );
+  end if;
+end;
+$$;
+
+create or replace function public.add_constraint_if_absent(constraint_name text, ddl text)
+returns void
+language plpgsql
+as $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = constraint_name
+  ) then
+    execute ddl;
+  end if;
+end;
+$$;
+
+create table if not exists public.countries (
+  id uuid primary key default gen_random_uuid(),
+  country_name text not null,
+  country_code text not null,
+  visa_required boolean not null default true,
+  processing_time text,
+  embassy_contact text,
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.countries add column if not exists country_name text;
+alter table public.countries add column if not exists country_code text;
+alter table public.countries add column if not exists visa_required boolean default true;
+alter table public.countries add column if not exists processing_time text;
+alter table public.countries add column if not exists embassy_contact text;
+alter table public.countries add column if not exists notes text;
+alter table public.countries add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.countries add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.countries
+set country_name = coalesce(country_name, nullif(trim(name), ''))
+where country_name is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'countries'
+      and column_name = 'name'
+  );
+
+update public.countries
+set country_code = upper(coalesce(country_code, code, iso2))
+where country_code is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'countries'
+      and column_name in ('code', 'iso2')
+  );
+
+update public.countries
+set visa_required = coalesce(visa_required, true)
+where visa_required is null;
+
+create unique index if not exists countries_country_code_key
+  on public.countries (country_code)
+  where country_code is not null;
+
+select public.ensure_updated_at_trigger('set_countries_updated_at_v2', 'public.countries');
+
+create table if not exists public.visa_types (
+  id uuid primary key default gen_random_uuid(),
+  country_id uuid,
+  visa_name text not null,
+  visa_category text not null,
+  processing_time text,
+  visa_fee numeric(12, 2),
+  requirements text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.visa_types add column if not exists country_id uuid;
+alter table public.visa_types add column if not exists visa_name text;
+alter table public.visa_types add column if not exists visa_category text;
+alter table public.visa_types add column if not exists processing_time text;
+alter table public.visa_types add column if not exists visa_fee numeric(12, 2);
+alter table public.visa_types add column if not exists requirements text;
+alter table public.visa_types add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.visa_types add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.visa_types
+set visa_name = coalesce(visa_name, nullif(trim(name), ''))
+where visa_name is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'visa_types'
+      and column_name = 'name'
+  );
+
+update public.visa_types
+set visa_category = coalesce(visa_category, nullif(trim(code), ''), 'general')
+where visa_category is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'visa_types'
+      and column_name = 'code'
+  );
+
+update public.visa_types
+set processing_time = coalesce(processing_time, processing_days::text)
+where processing_time is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'visa_types'
+      and column_name = 'processing_days'
+  );
+
+update public.visa_types
+set visa_fee = coalesce(visa_fee, fee)
+where visa_fee is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'visa_types'
+      and column_name = 'fee'
+  );
+
+update public.visa_types
+set requirements = coalesce(requirements, description)
+where requirements is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'visa_types'
+      and column_name = 'description'
+  );
+
+select public.add_constraint_if_absent(
+  'visa_types_country_id_fkey_v2',
+  'alter table public.visa_types add constraint visa_types_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+);
+
+select public.ensure_updated_at_trigger('set_visa_types_updated_at_v2', 'public.visa_types');
+
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null,
+  email text,
+  phone text,
+  passport_number text,
+  nationality text,
+  date_of_birth date,
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.customers add column if not exists full_name text;
+alter table public.customers add column if not exists email text;
+alter table public.customers add column if not exists phone text;
+alter table public.customers add column if not exists passport_number text;
+alter table public.customers add column if not exists nationality text;
+alter table public.customers add column if not exists date_of_birth date;
+alter table public.customers add column if not exists notes text;
+alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+create unique index if not exists customers_email_unique_v2
+  on public.customers (lower(email))
+  where email is not null;
+
+create unique index if not exists customers_passport_number_unique_v2
+  on public.customers (passport_number)
+  where passport_number is not null;
+
+select public.ensure_updated_at_trigger('set_customers_updated_at_v2', 'public.customers');
+
+create table if not exists public.applications (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid,
+  country_id uuid,
+  visa_type_id uuid,
+  application_status text not null default 'draft',
+  submission_date date,
+  embassy_date date,
+  decision_date date,
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.applications add column if not exists customer_id uuid;
+alter table public.applications add column if not exists country_id uuid;
+alter table public.applications add column if not exists visa_type_id uuid;
+alter table public.applications add column if not exists application_status text default 'draft';
+alter table public.applications add column if not exists submission_date date;
+alter table public.applications add column if not exists embassy_date date;
+alter table public.applications add column if not exists decision_date date;
+alter table public.applications add column if not exists notes text;
+alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.applications
+set application_status = case lower(coalesce(application_status, status, 'draft'))
+  when 'submitted' then 'submitted'
+  when 'under_review' then 'under_review'
+  when 'under review' then 'under_review'
+  when 'embassy_processing' then 'embassy_processing'
+  when 'embassy processing' then 'embassy_processing'
+  when 'approved' then 'approved'
+  when 'rejected' then 'rejected'
+  else 'draft'
+end;
+
+update public.applications
+set submission_date = coalesce(submission_date, created_at::date, travel_date)
+where submission_date is null;
+
+update public.applications
+set decision_date = coalesce(decision_date, updated_at::date)
+where decision_date is null
+  and application_status in ('approved', 'rejected');
+
+select public.add_constraint_if_absent(
+  'applications_customer_id_fkey_v2',
+  'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+);
+
+select public.add_constraint_if_absent(
+  'applications_country_id_fkey_v2',
+  'alter table public.applications add constraint applications_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+);
+
+select public.add_constraint_if_absent(
+  'applications_visa_type_id_fkey_v2',
+  'alter table public.applications add constraint applications_visa_type_id_fkey_v2 foreign key (visa_type_id) references public.visa_types(id) on update cascade on delete restrict'
+);
+
+select public.add_constraint_if_absent(
+  'applications_status_check_v2',
+  $$alter table public.applications add constraint applications_status_check_v2 check (
+    application_status in ('draft', 'submitted', 'under_review', 'embassy_processing', 'approved', 'rejected')
+  )$$
+);
+
+select public.ensure_updated_at_trigger('set_applications_updated_at_v2', 'public.applications');
+
+create table if not exists public.documents (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  document_type text not null,
+  file_url text not null,
+  verification_status text not null default 'pending',
+  uploaded_at timestamptz not null default timezone('utc', now()),
+  storage_path text,
+  file_name text,
+  mime_type text,
+  size_bytes bigint,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.documents add column if not exists application_id uuid;
+alter table public.documents add column if not exists document_type text;
+alter table public.documents add column if not exists file_url text;
+alter table public.documents add column if not exists verification_status text default 'pending';
+alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+alter table public.documents add column if not exists storage_path text;
+alter table public.documents add column if not exists file_name text;
+alter table public.documents add column if not exists mime_type text;
+alter table public.documents add column if not exists size_bytes bigint;
+alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.documents
+set verification_status = coalesce(verification_status, status, 'pending')
+where verification_status is null;
+
+select public.add_constraint_if_absent(
+  'documents_application_id_fkey_v2',
+  'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+);
+
+select public.ensure_updated_at_trigger('set_documents_updated_at_v2', 'public.documents');
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  invoice_number text,
+  amount numeric(12, 2) not null default 0,
+  currency text not null default 'USD',
+  payment_status text not null default 'pending',
+  payment_method text,
+  paid_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.payments add column if not exists application_id uuid;
+alter table public.payments add column if not exists invoice_number text;
+alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+alter table public.payments add column if not exists currency text not null default 'USD';
+alter table public.payments add column if not exists payment_status text not null default 'pending';
+alter table public.payments add column if not exists payment_method text;
+alter table public.payments add column if not exists paid_at timestamptz;
+alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.payments
+set invoice_number = coalesce(invoice_number, invoice_no, 'INV-' || to_char(timezone('utc', now()), 'YYYYMMDD') || '-' || upper(substr(replace(id::text, '-', ''), 1, 8)))
+where invoice_number is null;
+
+update public.payments
+set payment_status = case lower(coalesce(payment_status, 'pending'))
+  when 'paid' then 'paid'
+  when 'failed' then 'failed'
+  else 'pending'
+end;
+
+update public.payments
+set paid_at = coalesce(paid_at, updated_at)
+where payment_status = 'paid'
+  and paid_at is null;
+
+create unique index if not exists payments_invoice_number_unique_v2
+  on public.payments (invoice_number)
+  where invoice_number is not null;
+
+select public.add_constraint_if_absent(
+  'payments_application_id_fkey_v2',
+  'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+);
+
+select public.add_constraint_if_absent(
+  'payments_status_check_v2',
+  $$alter table public.payments add constraint payments_status_check_v2 check (
+    payment_status in ('pending', 'paid', 'failed')
+  )$$
+);
+
+select public.ensure_updated_at_trigger('set_payments_updated_at_v2', 'public.payments');
+
+create table if not exists public.workflows (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  stage text not null default 'application_received',
+  notes text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.workflows add column if not exists application_id uuid;
+alter table public.workflows add column if not exists stage text default 'application_received';
+alter table public.workflows add column if not exists notes text;
+alter table public.workflows add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.workflows add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.workflows
+set stage = coalesce(stage, 'application_received')
+where stage is null;
+
+select public.add_constraint_if_absent(
+  'workflows_application_id_fkey_v2',
+  'alter table public.workflows add constraint workflows_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+);
+
+select public.add_constraint_if_absent(
+  'workflows_stage_check_v2',
+  $$alter table public.workflows add constraint workflows_stage_check_v2 check (
+    stage in ('application_received', 'documents_pending', 'documents_verified', 'embassy_submitted', 'decision_pending', 'completed')
+  )$$
+);
+
+select public.ensure_updated_at_trigger('set_workflows_updated_at_v2', 'public.workflows');
+
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid,
+  task_title text not null,
+  task_description text,
+  assigned_to text,
+  due_date date,
+  status text not null default 'pending',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'tasks'
+      and column_name = 'assigned_to'
+      and data_type <> 'text'
+  ) then
+    alter table public.tasks
+      alter column assigned_to type text using assigned_to::text;
+  end if;
+end;
+$$;
+
+alter table public.tasks add column if not exists application_id uuid;
+alter table public.tasks add column if not exists task_title text;
+alter table public.tasks add column if not exists task_description text;
+alter table public.tasks add column if not exists assigned_to text;
+alter table public.tasks add column if not exists due_date date;
+alter table public.tasks add column if not exists status text default 'pending';
+alter table public.tasks add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.tasks add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+update public.tasks
+set task_title = coalesce(task_title, title)
+where task_title is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'tasks'
+      and column_name = 'title'
+  );
+
+update public.tasks
+set task_description = coalesce(task_description, description)
+where task_description is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'tasks'
+      and column_name = 'description'
+  );
+
+update public.tasks
+set due_date = coalesce(due_date, due_at::date)
+where due_date is null
+  and exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'tasks'
+      and column_name = 'due_at'
+  );
+
+update public.tasks
+set status = coalesce(status, 'pending')
+where status is null;
+
+select public.add_constraint_if_absent(
+  'tasks_application_id_fkey_v2',
+  'alter table public.tasks add constraint tasks_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+);
+
+select public.ensure_updated_at_trigger('set_tasks_updated_at_v2', 'public.tasks');
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  message text not null,
+  type text,
+  related_application uuid,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.notifications add column if not exists title text;
+alter table public.notifications add column if not exists message text;
+alter table public.notifications add column if not exists type text;
+alter table public.notifications add column if not exists related_application uuid;
+alter table public.notifications add column if not exists created_at timestamptz not null default timezone('utc', now());
+alter table public.notifications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+select public.add_constraint_if_absent(
+  'notifications_related_application_fkey_v2',
+  'alter table public.notifications add constraint notifications_related_application_fkey_v2 foreign key (related_application) references public.applications(id) on update cascade on delete set null'
+);
+
+select public.ensure_updated_at_trigger('set_notifications_updated_at_v2', 'public.notifications');
+
+alter table public.countries disable row level security;
+alter table public.visa_types disable row level security;
+alter table public.customers disable row level security;
+alter table public.applications disable row level security;
+alter table public.documents disable row level security;
+alter table public.payments disable row level security;
+alter table public.workflows disable row level security;
+alter table public.tasks disable row level security;
+alter table public.notifications disable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.countries to anon, authenticated;
+grant select, insert, update, delete on table public.visa_types to anon, authenticated;
+grant select, insert, update, delete on table public.customers to anon, authenticated;
+grant select, insert, update, delete on table public.applications to anon, authenticated;
+grant select, insert, update, delete on table public.documents to anon, authenticated;
+grant select, insert, update, delete on table public.payments to anon, authenticated;
+grant select, insert, update, delete on table public.workflows to anon, authenticated;
+grant select, insert, update, delete on table public.tasks to anon, authenticated;
+grant select, insert, update, delete on table public.notifications to anon, authenticated;
+
+alter default privileges in schema public
+grant select, insert, update, delete on tables to anon, authenticated;
+
+insert into storage.buckets (id, name, public)
+values ('visa-documents', 'visa-documents', true)
+on conflict (id) do update
+set public = excluded.public;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'visa_documents_public_select'
+  ) then
+    create policy visa_documents_public_select
+      on storage.objects
+      for select
+      to public
+      using (bucket_id = 'visa-documents');
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'visa_documents_public_insert'
+  ) then
+    create policy visa_documents_public_insert
+      on storage.objects
+      for insert
+      to public
+      with check (bucket_id = 'visa-documents');
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'visa_documents_public_update'
+  ) then
+    create policy visa_documents_public_update
+      on storage.objects
+      for update
+      to public
+      using (bucket_id = 'visa-documents')
+      with check (bucket_id = 'visa-documents');
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'visa_documents_public_delete'
+  ) then
+    create policy visa_documents_public_delete
+      on storage.objects
+      for delete
+      to public
+      using (bucket_id = 'visa-documents');
+  end if;
+end;
+$$;
+
+
+========================================
+FILE: 20260515_rbac_schema.sql
+========================================
+
+-- RBAC Schema for Visa Matrix ERP
+-- Creates permissions, user_roles, and role_permissions tables
+-- Supports dynamic permission-based access control
+
+-- Create permissions table if not exists
+create table if not exists public.permissions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text,
+  module text not null,
+  action text not null,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create unique index if not exists permissions_module_action_idx on public.permissions (module, action);
+select public.ensure_updated_at_trigger('set_permissions_updated_at', 'public.permissions');
+
+-- Insert default permissions for all modules
+insert into public.permissions (name, description, module, action)
+values
+  -- Applications
+  ('applications:view', 'View applications', 'applications', 'view'),
+  ('applications:create', 'Create applications', 'applications', 'create'),
+  ('applications:edit', 'Edit applications', 'applications', 'edit'),
+  ('applications:delete', 'Delete applications', 'applications', 'delete'),
+  ('applications:review', 'Review applications', 'applications', 'review'),
+  
+  -- Users
+  ('users:view', 'View users', 'users', 'view'),
+  ('users:create', 'Create users', 'users', 'create'),
+  ('users:edit', 'Edit users', 'users', 'edit'),
+  ('users:delete', 'Delete users', 'users', 'delete'),
+  ('users:manage_roles', 'Manage user roles', 'users', 'manage_roles'),
+  
+  -- Invoices
+  ('invoices:view', 'View invoices', 'invoices', 'view'),
+  ('invoices:create', 'Create invoices', 'invoices', 'create'),
+  ('invoices:edit', 'Edit invoices', 'invoices', 'edit'),
+  ('invoices:delete', 'Delete invoices', 'invoices', 'delete'),
+  ('invoices:approve', 'Approve invoices', 'invoices', 'approve'),
+  
+  -- Payments
+  ('payments:view', 'View payments', 'payments', 'view'),
+  ('payments:create', 'Create payments', 'payments', 'create'),
+  ('payments:approve', 'Approve payments', 'payments', 'approve'),
+  ('payments:reject', 'Reject payments', 'payments', 'reject'),
+  
+  -- Documents
+  ('documents:upload', 'Upload documents', 'documents', 'upload'),
+  ('documents:view', 'View documents', 'documents', 'view'),
+  ('documents:delete', 'Delete documents', 'documents', 'delete'),
+  ('documents:verify', 'Verify documents', 'documents', 'verify'),
+  
+  -- Reports
+  ('reports:view', 'View reports', 'reports', 'view'),
+  ('reports:export', 'Export reports', 'reports', 'export'),
+  ('reports:create', 'Create reports', 'reports', 'create'),
+  
+  -- Communications
+  ('communications:send', 'Send communications', 'communications', 'send'),
+  ('communications:view', 'View communications', 'communications', 'view'),
+  ('communications:reply', 'Reply to communications', 'communications', 'reply'),
+  
+  -- Visa Rules
+  ('visa_rules:view', 'View visa rules', 'visa_rules', 'view'),
+  ('visa_rules:create', 'Create visa rules', 'visa_rules', 'create'),
+  ('visa_rules:edit', 'Edit visa rules', 'visa_rules', 'edit'),
+  ('visa_rules:delete', 'Delete visa rules', 'visa_rules', 'delete'),
+  
+  -- Workflows
+  ('workflows:view', 'View workflows', 'workflows', 'view'),
+  ('workflows:create', 'Create workflows', 'workflows', 'create'),
+  ('workflows:edit', 'Edit workflows', 'workflows', 'edit'),
+  ('workflows:execute', 'Execute workflows', 'workflows', 'execute')
+on conflict (name) do nothing;
+
+-- Create user_roles table
+create table if not exists public.user_roles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  role_id uuid not null,
+  assigned_at timestamptz not null default timezone('utc', now()),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create unique index if not exists user_roles_user_role_idx on public.user_roles (user_id, role_id);
+select public.add_constraint_if_absent(
+  'user_roles_user_fk',
+  'alter table public.user_roles add constraint user_roles_user_fk foreign key (user_id) references public.profiles(id) on delete cascade'
+);
+select public.add_constraint_if_absent(
+  'user_roles_role_fk',
+  'alter table public.user_roles add constraint user_roles_role_fk foreign key (role_id) references public.roles(id) on delete cascade'
+);
+select public.ensure_updated_at_trigger('set_user_roles_updated_at', 'public.user_roles');
+
+-- Create role_permissions junction table
+create table if not exists public.role_permissions (
+  id uuid primary key default gen_random_uuid(),
+  role_id uuid not null,
+  permission_id uuid not null,
+  assigned_at timestamptz not null default timezone('utc', now()),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create unique index if not exists role_permissions_role_permission_idx on public.role_permissions (role_id, permission_id);
+select public.add_constraint_if_absent(
+  'role_permissions_role_fk',
+  'alter table public.role_permissions add constraint role_permissions_role_fk foreign key (role_id) references public.roles(id) on delete cascade'
+);
+select public.add_constraint_if_absent(
+  'role_permissions_permission_fk',
+  'alter table public.role_permissions add constraint role_permissions_permission_fk foreign key (permission_id) references public.permissions(id) on delete cascade'
+);
+select public.ensure_updated_at_trigger('set_role_permissions_updated_at', 'public.role_permissions');
+
+-- Assign default permissions to existing roles
+-- Admin: all permissions except super-admin-only ones
+do $$
+declare
+  admin_role_id uuid;
+  manager_role_id uuid;
+  agent_role_id uuid;
+  customer_role_id uuid;
+  perm_id uuid;
+begin
+  -- Get role IDs
+  select id into admin_role_id from public.roles where lower(name) = 'admin';
+  select id into manager_role_id from public.roles where lower(name) = 'manager';
+  select id into agent_role_id from public.roles where lower(name) = 'agent';
+  select id into customer_role_id from public.roles where lower(name) = 'customer';
+
+  -- Admin gets most permissions (not user:delete for safety)
+  if admin_role_id is not null then
+    for perm_id in select id from public.permissions
+      where name not in ('users:delete', 'invoices:delete', 'documents:delete')
+    loop
+      insert into public.role_permissions (role_id, permission_id)
+      values (admin_role_id, perm_id)
+      on conflict (role_id, permission_id) do nothing;
+    end loop;
+  end if;
+
+  -- Manager gets reports, communications, and view permissions
+  if manager_role_id is not null then
+    for perm_id in select id from public.permissions
+      where module in ('reports', 'communications') or action = 'view'
+    loop
+      insert into public.role_permissions (role_id, permission_id)
+      values (manager_role_id, perm_id)
+      on conflict (role_id, permission_id) do nothing;
+    end loop;
+  end if;
+
+  -- Agent gets applications, documents, and visa_rules view
+  if agent_role_id is not null then
+    for perm_id in select id from public.permissions
+      where module in ('applications', 'documents', 'communications')
+        or (module = 'visa_rules' and action = 'view')
+    loop
+      insert into public.role_permissions (role_id, permission_id)
+      values (agent_role_id, perm_id)
+      on conflict (role_id, permission_id) do nothing;
+    end loop;
+  end if;
+
+  -- Customer gets minimal permissions
+  if customer_role_id is not null then
+    for perm_id in select id from public.permissions
+      where module = 'applications' or module = 'documents' or module = 'communications'
+    loop
+      insert into public.role_permissions (role_id, permission_id)
+      values (customer_role_id, perm_id)
+      on conflict (role_id, permission_id) do nothing;
+    end loop;
+  end if;
+end $$;
+
+-- Grant read permissions to public
+revoke all on public.permissions from public;
+revoke all on public.user_roles from public;
+revoke all on public.role_permissions from public;
+grant select on public.permissions to postgres, authenticated;
+grant all on public.user_roles to postgres;
+grant select on public.user_roles to authenticated;
+grant all on public.role_permissions to postgres;
+grant select on public.role_permissions to authenticated;
+
+
+========================================
+FILE: 20260518_create_profiles_table.sql
+========================================
+
+-- Create profiles table if it doesn't exist
+-- This table is used by the authentication system for storing user profile data
+
+create table if not exists public.profiles (
+  id uuid primary key,
+  auth_user_id uuid,
+  full_name text,
+  email text unique,
+  phone text,
+  role text default 'user',
+  is_active boolean default true,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+-- Create index for email lookups (for faster queries during login)
+create unique index if not exists profiles_email_idx on public.profiles (email);
+
+-- Enable updated_at trigger
+select public.ensure_updated_at_trigger('set_profiles_updated_at', 'public.profiles');
+
+-- Note: Admin user in Supabase Auth should be created using the seed script
+-- This migration creates the table structure only.
+-- Use: npm run seed:admin
+
+
+
+========================================
+FILE: 20260518_enterprise_rbac_admin.sql
+========================================
+
+-- Enterprise RBAC admin support
+-- Adds organizations, user status, organization ownership, and standard ERP
+-- permissions used by the dynamic admin settings panel.
+
+create table if not exists public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  slug text unique,
+  status text not null default 'active',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.ensure_updated_at_trigger('set_organizations_updated_at', 'public.organizations');
+
+insert into public.organizations (name, slug)
+values ('Visa Matrix', 'visa-matrix')
+on conflict (name) do nothing;
+
+alter table public.profiles add column if not exists organization_id uuid;
+alter table public.profiles add column if not exists is_active boolean not null default true;
+alter table public.profiles add column if not exists status text not null default 'active';
+
+select public.add_constraint_if_absent(
+  'profiles_organization_fk',
+  'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+);
+
+update public.profiles
+set organization_id = coalesce(
+  organization_id,
+  (select id from public.organizations where slug = 'visa-matrix' limit 1)
+)
+where organization_id is null;
+
+insert into public.permissions (name, description, module, action)
+values
+  ('dashboard:view', 'View dashboard', 'dashboard', 'view'),
+  ('customers:view', 'View customers', 'customers', 'view'),
+  ('customers:create', 'Create customers', 'customers', 'create'),
+  ('customers:edit', 'Edit customers', 'customers', 'edit'),
+  ('customers:delete', 'Delete customers', 'customers', 'delete'),
+  ('customers:approve', 'Approve customer changes', 'customers', 'approve'),
+  ('countries:view', 'View countries and visa rules', 'countries', 'view'),
+  ('countries:create', 'Create countries and visa rules', 'countries', 'create'),
+  ('countries:edit', 'Edit countries and visa rules', 'countries', 'edit'),
+  ('countries:delete', 'Delete countries and visa rules', 'countries', 'delete'),
+  ('countries:approve', 'Approve country and visa rule changes', 'countries', 'approve'),
+  ('invoicing:view', 'View invoices and billing', 'invoicing', 'view'),
+  ('invoicing:create', 'Create invoices and billing records', 'invoicing', 'create'),
+  ('invoicing:edit', 'Edit invoices and billing records', 'invoicing', 'edit'),
+  ('invoicing:delete', 'Delete invoices and billing records', 'invoicing', 'delete'),
+  ('invoicing:approve', 'Approve invoices and billing records', 'invoicing', 'approve'),
+  ('hr:view', 'View HR workspace', 'hr', 'view'),
+  ('hr:create', 'Create HR records', 'hr', 'create'),
+  ('hr:edit', 'Edit HR records', 'hr', 'edit'),
+  ('hr:delete', 'Delete HR records', 'hr', 'delete'),
+  ('hr:approve', 'Approve HR workflows', 'hr', 'approve'),
+  ('notifications:view', 'View notifications and communications', 'notifications', 'view'),
+  ('notifications:create', 'Create notifications and communications', 'notifications', 'create'),
+  ('notifications:edit', 'Edit notifications and communications', 'notifications', 'edit'),
+  ('notifications:delete', 'Delete notifications and communications', 'notifications', 'delete'),
+  ('notifications:approve', 'Approve notifications and communications', 'notifications', 'approve'),
+  ('audit_logs:view', 'View audit logs', 'audit_logs', 'view'),
+  ('reports:view', 'View reports', 'reports', 'view'),
+  ('reports:create', 'Create reports', 'reports', 'create'),
+  ('reports:edit', 'Edit reports', 'reports', 'edit'),
+  ('reports:delete', 'Delete reports', 'reports', 'delete'),
+  ('reports:approve', 'Approve reports', 'reports', 'approve'),
+  ('settings:view', 'View admin settings', 'settings', 'view'),
+  ('settings:create', 'Create admin settings records', 'settings', 'create'),
+  ('settings:edit', 'Edit roles and permissions', 'settings', 'edit'),
+  ('settings:delete', 'Delete admin settings records', 'settings', 'delete'),
+  ('settings:approve', 'Approve admin settings changes', 'settings', 'approve'),
+  ('visa_questions:view', 'View visa question flows', 'visa_questions', 'view'),
+  ('visa_questions:create', 'Create visa question flows', 'visa_questions', 'create'),
+  ('visa_questions:edit', 'Edit visa question flows', 'visa_questions', 'edit'),
+  ('visa_questions:delete', 'Delete visa question flows', 'visa_questions', 'delete'),
+  ('visa_questions:approve', 'Approve visa question flows', 'visa_questions', 'approve'),
+  ('tasks:view', 'View tasks', 'tasks', 'view'),
+  ('tasks:create', 'Create tasks', 'tasks', 'create'),
+  ('tasks:edit', 'Edit tasks', 'tasks', 'edit'),
+  ('tasks:delete', 'Delete tasks', 'tasks', 'delete'),
+  ('tasks:approve', 'Approve tasks', 'tasks', 'approve'),
+  ('workflow:view', 'View workflow automation', 'workflow', 'view'),
+  ('workflow:create', 'Create workflow automation', 'workflow', 'create'),
+  ('workflow:edit', 'Edit workflow automation', 'workflow', 'edit'),
+  ('workflow:delete', 'Delete workflow automation', 'workflow', 'delete'),
+  ('workflow:approve', 'Approve workflow automation', 'workflow', 'approve')
+on conflict (name) do update
+set
+  description = excluded.description,
+  module = excluded.module,
+  action = excluded.action;
+
+-- Keep legacy and enterprise module names in sync where the product UI uses
+-- grouped labels.
+insert into public.permissions (name, description, module, action)
+select replace(name, 'invoicing:', 'invoices:'), description, 'invoices', action
+from public.permissions
+where module = 'invoicing'
+on conflict (name) do nothing;
+
+insert into public.permissions (name, description, module, action)
+select replace(name, 'notifications:', 'communications:'), description, 'communications', action
+from public.permissions
+where module = 'notifications'
+on conflict (name) do nothing;
+
+-- Seed admin-like roles with full settings access when present.
+insert into public.role_permissions (role_id, permission_id)
+select roles.id, permissions.id
+from public.roles
+cross join public.permissions
+where lower(roles.name) in ('admin', 'super admin', 'super_admin')
+on conflict (role_id, permission_id) do nothing;
+
+
+========================================
+FILE: 20260522_enterprise_auth_system.sql
+========================================
+
+-- Enterprise Authentication & Access Control System
+-- Complete overhaul of RBAC with employee management, sessions, departments, and audit logging
+
+-- ============================================================================
+-- 1. ORGANIZATIONS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.organizations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL UNIQUE,
+  slug TEXT UNIQUE,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CHECK (status IN ('active', 'inactive', 'suspended'))
+);
+
+-- ============================================================================
+-- 2. DEPARTMENTS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.departments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  code TEXT UNIQUE,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_by UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT departments_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+  CHECK (status IN ('active', 'inactive'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS departments_org_name_idx ON public.departments (organization_id, name);
+
+-- ============================================================================
+-- 3. ROLES (Enhanced)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  level INTEGER NOT NULL DEFAULT 0, -- 0=employee, 1=manager, 2=director, 3=admin, 4=super_admin
+  status TEXT NOT NULL DEFAULT 'active',
+  created_by UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT roles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+  CHECK (status IN ('active', 'inactive')),
+  CHECK (level BETWEEN 0 AND 4)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS roles_org_name_idx ON public.roles (organization_id, name);
+
+-- ============================================================================
+-- 4. PERMISSIONS (Enhanced)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.permissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID,
+  name TEXT NOT NULL,
+  description TEXT,
+  module TEXT NOT NULL,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT permissions_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+  UNIQUE (module, action, organization_id),
+  CHECK (status IN ('active', 'inactive'))
+);
+
+-- ============================================================================
+-- 5. ROLE_PERMISSIONS (Junction Table)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.role_permissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  role_id UUID NOT NULL,
+  permission_id UUID NOT NULL,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT role_permissions_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE,
+  CONSTRAINT role_permissions_permission_fk FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE,
+  UNIQUE (role_id, permission_id)
+);
+
+-- ============================================================================
+-- 6. PROFILES (Employee Profiles - Enhanced)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  organization_id UUID NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  full_name TEXT,
+  first_name TEXT,
+  last_name TEXT,
+  avatar_url TEXT,
+  phone TEXT,
+  department_id UUID,
+  branch_id UUID,
+  reporting_manager_id UUID,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending, active, suspended, inactive, deleted
+  role_id UUID,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  last_login_at TIMESTAMPTZ,
+  last_active_at TIMESTAMPTZ,
+  login_count INTEGER DEFAULT 0,
+  failed_login_attempts INTEGER DEFAULT 0,
+  is_locked BOOLEAN DEFAULT false,
+  locked_until TIMESTAMPTZ,
+  password_changed_at TIMESTAMPTZ,
+  password_expires_at TIMESTAMPTZ,
+  force_password_change BOOLEAN DEFAULT false,
+  timezone TEXT DEFAULT 'UTC',
+  language TEXT DEFAULT 'en',
+  metadata JSONB,
+  created_by UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT profiles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+  CONSTRAINT profiles_department_fk FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE SET NULL,
+  CONSTRAINT profiles_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE SET NULL,
+  CONSTRAINT profiles_reporting_manager_fk FOREIGN KEY (reporting_manager_id) REFERENCES public.profiles(id) ON DELETE SET NULL,
+  CHECK (status IN ('pending', 'active', 'suspended', 'inactive', 'deleted'))
+);
+
+CREATE INDEX IF NOT EXISTS profiles_org_idx ON public.profiles(organization_id);
+CREATE INDEX IF NOT EXISTS profiles_department_idx ON public.profiles(department_id);
+CREATE INDEX IF NOT EXISTS profiles_role_idx ON public.profiles(role_id);
+CREATE INDEX IF NOT EXISTS profiles_status_idx ON public.profiles(status);
+CREATE INDEX IF NOT EXISTS profiles_email_idx ON public.profiles(email);
+
+-- ============================================================================
+-- 7. USER_ROLES (Many-to-Many)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.user_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL,
+  role_id UUID NOT NULL,
+  assigned_by UUID,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT user_roles_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT user_roles_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE,
+  UNIQUE (user_id, role_id)
+);
+
+-- ============================================================================
+-- 8. EMPLOYEE_PERMISSIONS (Direct Permissions for Employees)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.employee_permissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  employee_id UUID NOT NULL,
+  permission_id UUID NOT NULL,
+  granted_by UUID,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT employee_permissions_employee_fk FOREIGN KEY (employee_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT employee_permissions_permission_fk FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE,
+  UNIQUE (employee_id, permission_id)
+);
+
+-- ============================================================================
+-- 9. SESSIONS (Active Session Tracking)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  ip_address TEXT,
+  user_agent TEXT,
+  device_type TEXT,
+  browser TEXT,
+  os TEXT,
+  last_activity_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  expires_at TIMESTAMPTZ NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS sessions_user_active_idx ON public.sessions(user_id, is_active);
+CREATE INDEX IF NOT EXISTS sessions_expires_idx ON public.sessions(expires_at);
+
+-- ============================================================================
+-- 10. LOGIN_HISTORY (Audit Trail)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.login_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL,
+  email TEXT NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  login_status TEXT NOT NULL DEFAULT 'success', -- success, failed, locked, disabled
+  reason TEXT,
+  browser TEXT,
+  os TEXT,
+  device_type TEXT,
+  location TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT login_history_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS login_history_user_idx ON public.login_history(user_id);
+CREATE INDEX IF NOT EXISTS login_history_created_idx ON public.login_history(created_at DESC);
+
+-- ============================================================================
+-- 11. AUDIT_LOGS (System Audit Trail)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL,
+  user_id UUID,
+  email TEXT,
+  action TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  resource_id TEXT,
+  old_values JSONB,
+  new_values JSONB,
+  ip_address TEXT,
+  user_agent TEXT,
+  status TEXT NOT NULL DEFAULT 'completed',
+  error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT audit_logs_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+  CONSTRAINT audit_logs_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS audit_logs_org_idx ON public.audit_logs(organization_id);
+CREATE INDEX IF NOT EXISTS audit_logs_user_idx ON public.audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON public.audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS audit_logs_resource_idx ON public.audit_logs(resource_type, resource_id);
+
+-- ============================================================================
+-- 12. PASSWORD_RESET_TOKENS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT password_reset_tokens_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_idx ON public.password_reset_tokens(expires_at);
+
+-- ============================================================================
+-- 13. INSERT DEFAULT ORGANIZATION
+-- ============================================================================
+INSERT INTO public.organizations (name, slug)
+VALUES ('Visa Matrix', 'visa-matrix')
+ON CONFLICT (name) DO NOTHING;
+
+-- ============================================================================
+-- 14. INSERT DEFAULT ROLES
+-- ============================================================================
+INSERT INTO public.roles (organization_id, name, description, level)
+SELECT org.id, role.name, role.description, role.level
+FROM public.organizations org
+CROSS JOIN (
+  VALUES
+    ('Super Admin', 'Full system access and control', 4),
+    ('Admin', 'Administrative access', 3),
+    ('HR Manager', 'HR module management', 2),
+    ('Visa Officer', 'Visa application processing', 2),
+    ('Finance Manager', 'Finance module management', 2),
+    ('Branch Manager', 'Branch operations management', 2),
+    ('Employee', 'Standard employee access', 0)
+) AS role(name, description, level)
+WHERE org.slug = 'visa-matrix'
+ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- 15. INSERT DEFAULT PERMISSIONS
+-- ============================================================================
+INSERT INTO public.permissions (organization_id, name, description, module, action)
+SELECT org.id, perm.name, perm.description, perm.module, perm.action
+FROM public.organizations org
+CROSS JOIN (
+  VALUES
+    -- Dashboard
+    ('dashboard:view', 'View dashboard', 'dashboard', 'view'),
+    
+    -- HR Module
+    ('hr:view', 'View HR module', 'hr', 'view'),
+    ('hr:create', 'Create HR records', 'hr', 'create'),
+    ('hr:edit', 'Edit HR records', 'hr', 'edit'),
+    ('hr:delete', 'Delete HR records', 'hr', 'delete'),
+    ('hr:approve', 'Approve HR workflows', 'hr', 'approve'),
+    ('hr:export', 'Export HR data', 'hr', 'export'),
+    
+    -- CRM Module
+    ('crm:view', 'View CRM module', 'crm', 'view'),
+    ('crm:create', 'Create CRM records', 'crm', 'create'),
+    ('crm:edit', 'Edit CRM records', 'crm', 'edit'),
+    ('crm:delete', 'Delete CRM records', 'crm', 'delete'),
+    ('crm:approve', 'Approve CRM workflows', 'crm', 'approve'),
+    ('crm:export', 'Export CRM data', 'crm', 'export'),
+    
+    -- Visa Applications
+    ('applications:view', 'View visa applications', 'applications', 'view'),
+    ('applications:create', 'Create visa applications', 'applications', 'create'),
+    ('applications:edit', 'Edit visa applications', 'applications', 'edit'),
+    ('applications:delete', 'Delete visa applications', 'applications', 'delete'),
+    ('applications:approve', 'Approve visa applications', 'applications', 'approve'),
+    ('applications:export', 'Export visa applications', 'applications', 'export'),
+    
+    -- Payments
+    ('payments:view', 'View payments', 'payments', 'view'),
+    ('payments:create', 'Create payments', 'payments', 'create'),
+    ('payments:edit', 'Edit payments', 'payments', 'edit'),
+    ('payments:delete', 'Delete payments', 'payments', 'delete'),
+    ('payments:approve', 'Approve payments', 'payments', 'approve'),
+    ('payments:export', 'Export payments', 'payments', 'export'),
+    
+    -- Countries
+    ('countries:view', 'View countries', 'countries', 'view'),
+    ('countries:create', 'Create countries', 'countries', 'create'),
+    ('countries:edit', 'Edit countries', 'countries', 'edit'),
+    ('countries:delete', 'Delete countries', 'countries', 'delete'),
+    ('countries:approve', 'Approve countries', 'countries', 'approve'),
+    
+    -- Reports
+    ('reports:view', 'View reports', 'reports', 'view'),
+    ('reports:create', 'Create reports', 'reports', 'create'),
+    ('reports:edit', 'Edit reports', 'reports', 'edit'),
+    ('reports:delete', 'Delete reports', 'reports', 'delete'),
+    ('reports:export', 'Export reports', 'reports', 'export'),
+    
+    -- Workflow
+    ('workflow:view', 'View workflows', 'workflow', 'view'),
+    ('workflow:create', 'Create workflows', 'workflow', 'create'),
+    ('workflow:edit', 'Edit workflows', 'workflow', 'edit'),
+    ('workflow:delete', 'Delete workflows', 'workflow', 'delete'),
+    
+    -- Documents
+    ('documents:view', 'View documents', 'documents', 'view'),
+    ('documents:upload', 'Upload documents', 'documents', 'upload'),
+    ('documents:delete', 'Delete documents', 'documents', 'delete'),
+    ('documents:verify', 'Verify documents', 'documents', 'verify'),
+    
+    -- Notifications
+    ('notifications:view', 'View notifications', 'notifications', 'view'),
+    ('notifications:create', 'Create notifications', 'notifications', 'create'),
+    ('notifications:send', 'Send notifications', 'notifications', 'send'),
+    
+    -- Settings
+    ('settings:view', 'View settings', 'settings', 'view'),
+    ('settings:edit', 'Edit settings', 'settings', 'edit'),
+    ('settings:manage_users', 'Manage users', 'settings', 'manage_users'),
+    ('settings:manage_roles', 'Manage roles', 'settings', 'manage_roles'),
+    ('settings:manage_permissions', 'Manage permissions', 'settings', 'manage_permissions'),
+    
+    -- Audit
+    ('audit_logs:view', 'View audit logs', 'audit_logs', 'view')
+) AS perm(name, description, module, action)
+WHERE org.slug = 'visa-matrix'
+ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- 16. ASSIGN PERMISSIONS TO ROLES
+-- ============================================================================
+-- Super Admin gets all permissions
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+JOIN public.organizations org ON r.organization_id = org.id
+CROSS JOIN public.permissions p
+WHERE org.slug = 'visa-matrix'
+AND r.name = 'Super Admin'
+AND p.organization_id = org.id
+ON CONFLICT DO NOTHING;
+
+-- Admin gets most permissions except audit
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+JOIN public.organizations org ON r.organization_id = org.id
+CROSS JOIN public.permissions p
+WHERE org.slug = 'visa-matrix'
+AND r.name = 'Admin'
+AND p.organization_id = org.id
+AND p.action != 'delete' -- Admins can't delete (need Super Admin)
+ON CONFLICT DO NOTHING;
+
+-- HR Manager gets HR permissions
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+JOIN public.organizations org ON r.organization_id = org.id
+CROSS JOIN public.permissions p
+WHERE org.slug = 'visa-matrix'
+AND r.name = 'HR Manager'
+AND p.organization_id = org.id
+AND p.module = 'hr'
+ON CONFLICT DO NOTHING;
+
+-- Add dashboard view to all roles
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+JOIN public.organizations org ON r.organization_id = org.id
+CROSS JOIN public.permissions p
+WHERE org.slug = 'visa-matrix'
+AND p.organization_id = org.id
+AND p.name = 'dashboard:view'
+ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- 17. ENABLE UPDATED_AT TRIGGERS
+-- ============================================================================
+SELECT public.ensure_updated_at_trigger('set_organizations_updated_at', 'public.organizations');
+SELECT public.ensure_updated_at_trigger('set_departments_updated_at', 'public.departments');
+SELECT public.ensure_updated_at_trigger('set_roles_updated_at', 'public.roles');
+SELECT public.ensure_updated_at_trigger('set_permissions_updated_at', 'public.permissions');
+SELECT public.ensure_updated_at_trigger('set_profiles_updated_at', 'public.profiles');
+SELECT public.ensure_updated_at_trigger('set_user_roles_updated_at', 'public.user_roles');
+
+-- ============================================================================
+-- 18. POLICIES - ENABLE RLS
+-- ============================================================================
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.login_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- ============================================================================
+-- 19. RLS POLICIES FOR PROFILES
+-- ============================================================================
+-- Users can read their own profile
+CREATE POLICY "Users can read own profile" ON public.profiles
+  FOR SELECT USING (auth.uid() = id);
+
+-- Users can update their own profile
+CREATE POLICY "Users can update own profile" ON public.profiles
+  FOR UPDATE USING (auth.uid() = id);
+
+-- Super Admin can read all profiles
+CREATE POLICY "Super Admin can read all profiles" ON public.profiles
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.user_roles ur
+      JOIN public.roles r ON ur.role_id = r.id
+      WHERE ur.user_id = auth.uid()
+      AND r.name = 'Super Admin'
+    )
+  );
+
+-- Super Admin can update all profiles
+CREATE POLICY "Super Admin can update all profiles" ON public.profiles
+  FOR UPDATE USING (
+    EXISTS (
+      SELECT 1 FROM public.user_roles ur
+      JOIN public.roles r ON ur.role_id = r.id
+      WHERE ur.user_id = auth.uid()
+      AND r.name = 'Super Admin'
+    )
+  );
+
+-- Managers can read subordinates
+CREATE POLICY "Managers can read subordinates" ON public.profiles
+  FOR SELECT USING (
+    reporting_manager_id = auth.uid()
+  );
+
+-- ============================================================================
+-- 20. RLS POLICIES FOR SESSIONS
+-- ============================================================================
+-- Users can read own sessions
+CREATE POLICY "Users can read own sessions" ON public.sessions
+  FOR SELECT USING (user_id = auth.uid());
+
+-- ============================================================================
+-- 21. RLS POLICIES FOR LOGIN_HISTORY
+-- ============================================================================
+-- Users can read own login history
+CREATE POLICY "Users can read own login history" ON public.login_history
+  FOR SELECT USING (user_id = auth.uid());
+
+-- ============================================================================
+-- 22. RLS POLICIES FOR AUDIT_LOGS
+-- ============================================================================
+-- Super Admin can read all audit logs
+CREATE POLICY "Super Admin can read audit logs" ON public.audit_logs
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.user_roles ur
+      JOIN public.roles r ON ur.role_id = r.id
+      WHERE ur.user_id = auth.uid()
+      AND r.name = 'Super Admin'
+    )
+  );
+
+-- ============================================================================
+-- END OF MIGRATION
+-- ============================================================================

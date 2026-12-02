@@ -1,46 +1,36 @@
 import supabase from "../../config/supabase.js";
+import { fromSupabaseError } from "../../core/errors.js";
 
 /**
  * Fetch all permissions for a role
  * Joins role_permissions and permissions tables
  */
 export const getRolePermissions = async (roleId) => {
-  try {
-    const { data, error } = await supabase
-      .from("role_permissions")
-      .select("permissions(id, name, description, module, action)")
-      .eq("role_id", roleId);
+  const { data, error } = await supabase
+    .from("role_permissions")
+    .select("permissions(id, name, description, module, action)")
+    .eq("role_id", roleId);
 
-    if (error) {
-      console.error("Error fetching role permissions:", error);
-      return [];
-    }
-
-    return (data || [])
-      .filter((item) => item.permissions)
-      .map((item) => item.permissions)
-      .sort((first, second) =>
-        `${first.module}:${first.action}`.localeCompare(
-          `${second.module}:${second.action}`,
-        ),
-      );
-  } catch (error) {
-    console.error("Error in getRolePermissions:", error);
-    return [];
+  if (error) {
+    throw fromSupabaseError(error, "Failed to fetch role permissions.");
   }
+
+  return (data || [])
+    .filter((item) => item.permissions)
+    .map((item) => item.permissions)
+    .sort((first, second) =>
+      `${first.module}:${first.action}`.localeCompare(
+        `${second.module}:${second.action}`,
+      ),
+    );
 };
 
 /**
  * Fetch permission names for a role (as array of strings)
  */
 export const getRolePermissionNames = async (roleId) => {
-  try {
-    const permissions = await getRolePermissions(roleId);
-    return permissions.map((p) => p.name);
-  } catch (error) {
-    console.error("Error in getRolePermissionNames:", error);
-    return [];
-  }
+  const permissions = await getRolePermissions(roleId);
+  return permissions.map((permission) => permission.name);
 };
 
 /**

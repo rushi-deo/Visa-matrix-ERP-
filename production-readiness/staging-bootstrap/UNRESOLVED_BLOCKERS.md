@@ -4,6 +4,8 @@ These are schema/security blockers evidenced by the backend migration history, a
 
 **Environment boundary:** The user has supplied partial production metadata reporting `new_applications` present and `leads`, `organizations`, and `organization_members` absent. This snapshot was not independently queried and does not resolve staging blockers; no production facts are assumed to apply to staging.
 
+**Latest staging evidence:** The staging owner reports no public tables, no ERP business tables in other application schemas, and no ERP migration-history table visible. The raw export is not available for independent review. This supports planning a clean application-schema bootstrap but does not resolve the authoritative Supabase CLI migration ledger, Auth/Storage state, or schema/API contracts.
+
 | ID | Severity | Unresolved decision and evidence | Required evidence/resolution |
 |---|---|---|---|
 | SB-01 | Critical | **Identity/RBAC contract:** older backend SQL creates `public.users` with a password and text role; `20260522` uses Supabase `auth.users` → `profiles`, UUID `roles`, and `user_roles`; active legacy repository/report code still reads `users`. Current RBAC middleware joins `profiles.user_roles` → `roles` → `role_permissions` → `permissions`. | Decide supported identity sources and retain/fix compatibility paths; document the Auth user provisioning flow and profile creation. Do not store or bootstrap passwords in `public.users`. |

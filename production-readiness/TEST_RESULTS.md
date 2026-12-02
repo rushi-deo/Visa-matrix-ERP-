@@ -1,5 +1,25 @@
 # Test Results
 
+## Latest local verification
+
+**Run date:** 2026-11-30
+**Environment:** Windows; Node v24.11.1 for project checks; pnpm 11.18.0 (NEXUS package metadata specifies 11.17.0).
+
+| Project | Check | Result |
+|---|---|---|
+| Backend | Tests | **PASS** — 37 tests, 0 failures |
+| Backend | Lint and syntax build-check | **PASS** — syntax checked 245 JavaScript files; not a bundled build |
+| Frontend | Tests | **PASS** — 10 tests, 0 failures |
+| Frontend | Lint, typecheck, build | **PASS with advisory** — Vite reports a large chunk |
+| NEXUS | Tests | **PASS** — 60 files, 200 tests |
+| NEXUS | Lint, typecheck, build | **PASS** |
+| Migration source scan | Static scan | **FAIL** — 69 findings (59 backend, 10 frontend); source review findings, not live-schema results |
+| Post-remediation validation SQL | Repository structural test | **PASS** — read-only SQL shape enforced; PostgreSQL parser/runtime validation not available |
+
+These are local checks only. The staging migration ledger could not be retrieved because the CLI failed before returning rows (`DbConfigIpv6Error`). No database migration or write was performed. See [STAGING_ACCEPTANCE_REPORT.md](../STAGING_ACCEPTANCE_REPORT.md) and [PRODUCTION_READINESS_MASTER_REPORT.md](../PRODUCTION_READINESS_MASTER_REPORT.md) for evidence and remaining gates.
+
+## Earlier baseline
+
 **Run date:** 2026-11-26  
 **Environment:** Windows; Node v22.23.1, npm 10.9.2, pnpm 11.18.0. NEXUS declares Node >=24, so its successful checks here do not certify its supported runtime.
 
@@ -39,6 +59,6 @@ Backend tests include fail-closed authentication/profile loading, JWT algorithm 
 
 The NEXUS test added here validates that HTTP is rejected only in production while HTTPS production and HTTP development remain valid.
 
-## Result
+## Earlier baseline result
 
-All commands executed in this session passed; no test failures were suppressed. Passing local tests do not close the live schema/RLS/tenant/storage or deployment gates.
+Earlier baseline commands passed; no test failures were suppressed. Passing local tests do not close the live schema/RLS/tenant/storage or deployment gates.

@@ -21,62 +21,43 @@ import {
 } from "../../config/rbac.js";
 
 const signToken = async (user) => {
-  try {
-    // Fetch role from user_roles table
-    let userRole = user.role || "Employee";
-    let permissions = [];
+  // Fetch role from user_roles table
+  let userRole = user.role || "Employee";
+  let permissions = [];
 
-    const roleFromDb = await getUserRole(user.id);
-    if (roleFromDb) {
-      userRole = roleFromDb;
-    }
-
-    // Fetch permissions for the role
-    if (userRole) {
-      const roleData = await getRoleByName(userRole);
-      if (roleData?.id) {
-        permissions = await getRolePermissionNames(roleData.id);
-      }
-    }
-
-    userRole = normalizeEnterpriseRole(userRole);
-
-    if (userRole === "Super Admin") {
-      permissions = ["*"];
-    }
-
-    return jwt.sign(
-      {
-        sub: user.id,
-        userId: user.id,
-        authUserId: user.user_id || null,
-        email: user.email,
-        role: userRole,
-        permissions: permissions,
-      },
-      env.jwtSecret,
-      {
-        expiresIn: env.jwtExpiresIn,
-      },
-    );
-  } catch (error) {
-    console.error("Error signing token:", error);
-    // Fallback token without permissions
-    return jwt.sign(
-      {
-        sub: user.id,
-        userId: user.id,
-        authUserId: user.user_id || null,
-        email: user.email,
-        role: normalizeEnterpriseRole(user.role) || "Employee",
-        permissions: [],
-      },
-      env.jwtSecret,
-      {
-        expiresIn: env.jwtExpiresIn,
-      },
-    );
+  const roleFromDb = await getUserRole(user.id);
+  if (roleFromDb) {
+    userRole = roleFromDb;
   }
+
+  // Fetch permissions for the role
+  if (userRole) {
+    const roleData = await getRoleByName(userRole);
+    if (roleData?.id) {
+      permissions = await getRolePermissionNames(roleData.id);
+    }
+  }
+
+  userRole = normalizeEnterpriseRole(userRole);
+
+  if (userRole === "Super Admin") {
+    permissions = ["*"];
+  }
+
+  return jwt.sign(
+    {
+      sub: user.id,
+      userId: user.id,
+      authUserId: user.user_id || null,
+      email: user.email,
+      role: userRole,
+      permissions,
+    },
+    env.jwtSecret,
+    {
+      expiresIn: env.jwtExpiresIn,
+    },
+  );
 };
 
 const sanitizeUser = (user) => {
@@ -171,21 +152,14 @@ export const logout = async () => {
 };
 
 export const getCurrentUser = async (authContext) => {
-  const userProfile = await findUserProfileById(authContext.userId).catch(
-    () => null,
-  );
+  const userProfile = await findUserProfileById(authContext.userId);
 
   if (!userProfile && !authContext.email) {
     throw new NotFoundError("Authenticated user profile not found.");
   }
 
   return sanitizeUser({
-    ...(userProfile || {
-      id: authContext.userId,
-      user_id: authContext.authUserId || null,
-      email: authContext.email,
-      role: authContext.role,
-    }),
+    ...userProfile,
     organization_id:
       userProfile?.organization_id || authContext.organization_id || null,
   });

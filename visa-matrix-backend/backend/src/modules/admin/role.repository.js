@@ -1,5 +1,6 @@
 import supabase from "../../config/supabase.js";
 import { normalizeRoleCode } from "../../config/rbac.js";
+import { fromSupabaseError } from "../../core/errors.js";
 
 const roleSelectColumns = "id, name, description, created_at, organization_id, level, status";
 
@@ -19,27 +20,21 @@ const mapRoleRecord = (role) => {
  * Queries user_roles table with role details
  */
 export const getUserRole = async (userId) => {
-  try {
-    const { data, error } = await supabase
-      .from("user_roles")
-      .select("role_id, roles(id, name)")
-      .eq("user_id", userId)
-      .maybeSingle();
+  const { data, error } = await supabase
+    .from("user_roles")
+    .select("role_id, roles(id, name)")
+    .eq("user_id", userId)
+    .maybeSingle();
 
-    if (error) {
-      console.error("Error fetching user role:", error);
-      return null;
-    }
+  if (error) {
+    throw fromSupabaseError(error, "Failed to fetch user role.");
+  }
 
-    if (!data?.roles) {
-      return null;
-    }
-
-    return data.roles.name;
-  } catch (error) {
-    console.error("Error in getUserRole:", error);
+  if (!data?.roles) {
     return null;
   }
+
+  return data.roles.name;
 };
 
 /**
@@ -171,42 +166,36 @@ export const getRoleById = async (roleId) => {
  * Fetch role by name
  */
 export const getRoleByName = async (roleName) => {
-  try {
-    const canonicalRoleName = normalizeRoleCode(roleName);
-    const lookupNames = new Set([
-      roleName,
-      String(roleName || "").trim(),
-      String(roleName || "").trim().toLowerCase(),
-      canonicalRoleName,
-      canonicalRoleName.replace(/_/g, " "),
-    ]);
+  const canonicalRoleName = normalizeRoleCode(roleName);
+  const lookupNames = new Set([
+    roleName,
+    String(roleName || "").trim(),
+    String(roleName || "").trim().toLowerCase(),
+    canonicalRoleName,
+    canonicalRoleName.replace(/_/g, " "),
+  ]);
 
-    for (const lookupName of lookupNames) {
-      if (!lookupName) {
-        continue;
-      }
-
-      const { data, error } = await supabase
-        .from("roles")
-        .select(roleSelectColumns)
-        .eq("name", lookupName)
-        .maybeSingle();
-
-      if (error) {
-        console.error("Error fetching role by name:", error);
-        return null;
-      }
-
-      if (data) {
-        return mapRoleRecord(data);
-      }
+  for (const lookupName of lookupNames) {
+    if (!lookupName) {
+      continue;
     }
 
-    return null;
-  } catch (error) {
-    console.error("Error in getRoleByName:", error);
-    return null;
+    const { data, error } = await supabase
+      .from("roles")
+      .select(roleSelectColumns)
+      .eq("name", lookupName)
+      .maybeSingle();
+
+    if (error) {
+      throw fromSupabaseError(error, "Failed to fetch role by name.");
+    }
+
+    if (data) {
+      return mapRoleRecord(data);
+    }
   }
+
+  return null;
 };
 
 /**

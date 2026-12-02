@@ -1,0 +1,1091 @@
+
+========================================
+FILE: .\src\modules\admin\role.repository.js
+========================================
+import supabase from "../../config/supabase.js";
+import { normalizeRoleCode } from "../../config/rbac.js";
+
+const roleSelectColumns = "id, name, description, created_at, organization_id, level, status";
+
+const mapRoleRecord = (role) => {
+  if (!role) {
+    return null;
+  }
+
+  return {
+    ...role,
+    code: role.code ?? normalizeRoleCode(role.name),
+  };
+};
+
+/**
+ * Fetch user's role from database
+ * Queries user_roles table with role details
+ */
+export const getUserRole = async (userId) => {
+  try {
+    const { data, error } = await supabase
+      .from("user_roles")
+      .select("role_id, roles(id, name)")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error fetching user role:", error);
+      return null;
+    }
+
+    if (!data?.roles) {
+      return null;
+    }
+
+    return data.roles.name;
+  } catch (error) {
+    console.error("Error in getUserRole:", error);
+    return null;
+  }
+};
+
+/**
+ * Fetch user's full role with details
+ */
+export const getUserRoleWithDetails = async (userId) => {
+  try {
+    const { data, error } = await supabase
+      .from("user_roles")
+      .select("id, role_id, assigned_at, roles(id, name, description)")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error fetching user role with details:", error);
+      return null;
+    }
+
+    if (!data?.roles) {
+      return null;
+    }
+
+    return {
+      userRoleId: data.id,
+      roleId: data.role_id,
+      assignedAt: data.assigned_at,
+      role: data.roles,
+    };
+  } catch (error) {
+    console.error("Error in getUserRoleWithDetails:", error);
+    return null;
+  }
+};
+
+/**
+ * Assign role to user
+ */
+export const assignRoleToUser = async (userId, roleId) => {
+  try {
+    const { data, error } = await supabase
+      .from("user_roles")
+      .insert({
+        user_id: userId,
+        role_id: roleId,
+      })
+      .select();
+
+    if (error) {
+      console.error("Error assigning role to user:", error);
+      return null;
+    }
+
+    return data?.[0];
+  } catch (error) {
+    console.error("Error in assignRoleToUser:", error);
+    return null;
+  }
+};
+
+/**
+ * Remove role from user
+ */
+export const removeRoleFromUser = async (userId, roleId) => {
+  try {
+    const { error } = await supabase
+      .from("user_roles")
+      .delete()
+      .eq("user_id", userId)
+      .eq("role_id", roleId);
+
+    if (error) {
+      console.error("Error removing role from user:", error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Error in removeRoleFromUser:", error);
+    return false;
+  }
+};
+
+/**
+ * Fetch all roles from database
+ */
+export const getAllRoles = async () => {
+  try {
+    const { data, error } = await supabase
+      .from("roles")
+      .select(roleSelectColumns)
+      .order("name");
+
+    if (error) {
+      console.error("Error fetching roles:", error);
+      return [];
+    }
+
+    return (data || []).map(mapRoleRecord);
+  } catch (error) {
+    console.error("Error in getAllRoles:", error);
+    return [];
+  }
+};
+
+/**
+ * Fetch role by ID
+ */
+export const getRoleById = async (roleId) => {
+  try {
+    const { data, error } = await supabase
+      .from("roles")
+      .select(roleSelectColumns)
+      .eq("id", roleId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error fetching role:", error);
+      return null;
+    }
+
+    return mapRoleRecord(data);
+  } catch (error) {
+    console.error("Error in getRoleById:", error);
+    return null;
+  }
+};
+
+/**
+ * Fetch role by name
+ */
+export const getRoleByName = async (roleName) => {
+  try {
+    const canonicalRoleName = normalizeRoleCode(roleName);
+    const lookupNames = new Set([
+      roleName,
+      String(roleName || "").trim(),
+      String(roleName || "").trim().toLowerCase(),
+      canonicalRoleName,
+      canonicalRoleName.replace(/_/g, " "),
+    ]);
+
+    for (const lookupName of lookupNames) {
+      if (!lookupName) {
+        continue;
+      }
+
+      const { data, error } = await supabase
+        .from("roles")
+        .select(roleSelectColumns)
+        .eq("name", lookupName)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Error fetching role by name:", error);
+        return null;
+      }
+
+      if (data) {
+        return mapRoleRecord(data);
+      }
+    }
+
+    return null;
+  } catch (error) {
+    console.error("Error in getRoleByName:", error);
+    return null;
+  }
+};
+
+/**
+ * Update editable role metadata
+ */
+export const updateRoleById = async (roleId, payload) => {
+  try {
+    const updates = {
+      ...(payload.name ? { name: payload.name } : {}),
+      ...(payload.description !== undefined
+        ? { description: payload.description }
+        : {}),
+    };
+
+    const { data, error } = await supabase
+      .from("roles")
+      .update(updates)
+      .eq("id", roleId)
+      .select(roleSelectColumns)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error updating role:", error);
+      return null;
+    }
+
+    return mapRoleRecord(data);
+  } catch (error) {
+    console.error("Error in updateRoleById:", error);
+    return null;
+  }
+};
+
+export default {
+  getUserRole,
+  getUserRoleWithDetails,
+  assignRoleToUser,
+  removeRoleFromUser,
+  getAllRoles,
+  getRoleById,
+  getRoleByName,
+  updateRoleById,
+};
+
+========================================
+FILE: .\src\modules\admin\permission.repository.js
+========================================
+import supabase from "../../config/supabase.js";
+
+/**
+ * Fetch all permissions for a role
+ * Joins role_permissions and permissions tables
+ */
+export const getRolePermissions = async (roleId) => {
+  try {
+    const { data, error } = await supabase
+      .from("role_permissions")
+      .select("permissions(id, name, description, module, action)")
+      .eq("role_id", roleId);
+
+    if (error) {
+      console.error("Error fetching role permissions:", error);
+      return [];
+    }
+
+    return (data || [])
+      .filter((item) => item.permissions)
+      .map((item) => item.permissions)
+      .sort((first, second) =>
+        `${first.module}:${first.action}`.localeCompare(
+          `${second.module}:${second.action}`,
+        ),
+      );
+  } catch (error) {
+    console.error("Error in getRolePermissions:", error);
+    return [];
+  }
+};
+
+/**
+ * Fetch permission names for a role (as array of strings)
+ */
+export const getRolePermissionNames = async (roleId) => {
+  try {
+    const permissions = await getRolePermissions(roleId);
+    return permissions.map((p) => p.name);
+  } catch (error) {
+    console.error("Error in getRolePermissionNames:", error);
+    return [];
+  }
+};
+
+/**
+ * Fetch all permissions available in the system
+ */
+export const getAllPermissions = async () => {
+  try {
+    const { data, error } = await supabase
+      .from("permissions")
+      .select("id, name, description, module, action")
+      .order("module")
+      .order("action");
+
+    if (error) {
+      console.error("Error fetching permissions:", error);
+      return [];
+    }
+
+    return data || [];
+  } catch (error) {
+    console.error("Error in getAllPermissions:", error);
+    return [];
+  }
+};
+
+/**
+ * Fetch permissions grouped by module
+ */
+export const getPermissionsByModule = async () => {
+  try {
+    const { data, error } = await supabase
+      .from("permissions")
+      .select("id, name, description, module, action")
+      .order("module")
+      .order("action");
+
+    if (error) {
+      console.error("Error fetching permissions by module:", error);
+      return {};
+    }
+
+    const grouped = {};
+    (data || []).forEach((perm) => {
+      if (!grouped[perm.module]) {
+        grouped[perm.module] = [];
+      }
+      grouped[perm.module].push(perm);
+    });
+
+    return grouped;
+  } catch (error) {
+    console.error("Error in getPermissionsByModule:", error);
+    return {};
+  }
+};
+
+/**
+ * Fetch permission by ID
+ */
+export const getPermissionById = async (permissionId) => {
+  try {
+    const { data, error } = await supabase
+      .from("permissions")
+      .select("id, name, description, module, action")
+      .eq("id", permissionId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error fetching permission:", error);
+      return null;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in getPermissionById:", error);
+    return null;
+  }
+};
+
+/**
+ * Fetch permission by name
+ */
+export const getPermissionByName = async (permissionName) => {
+  try {
+    const { data, error } = await supabase
+      .from("permissions")
+      .select("id, name, description, module, action")
+      .eq("name", permissionName)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error fetching permission by name:", error);
+      return null;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in getPermissionByName:", error);
+    return null;
+  }
+};
+
+/**
+ * Assign permission to role
+ */
+export const assignPermissionToRole = async (roleId, permissionId) => {
+  try {
+    const { data, error } = await supabase
+      .from("role_permissions")
+      .insert({
+        role_id: roleId,
+        permission_id: permissionId,
+      })
+      .select()
+      .maybeSingle();
+
+    if (error?.code === "23505") {
+      const { data: existing, error: existingError } = await supabase
+        .from("role_permissions")
+        .select("*")
+        .eq("role_id", roleId)
+        .eq("permission_id", permissionId)
+        .maybeSingle();
+
+      if (existingError) {
+        console.error("Error loading existing role permission:", existingError);
+        return null;
+      }
+
+      return existing;
+    }
+
+    if (error) {
+      console.error("Error assigning permission to role:", error);
+      return null;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in assignPermissionToRole:", error);
+    return null;
+  }
+};
+
+/**
+ * Replace all permissions for a role
+ */
+export const replaceRolePermissions = async (roleId, permissionIds = []) => {
+  try {
+    const nextPermissionIds = [...new Set(permissionIds)].filter(Boolean);
+
+    const { error: deleteError } = await supabase
+      .from("role_permissions")
+      .delete()
+      .eq("role_id", roleId);
+
+    if (deleteError) {
+      console.error("Error clearing role permissions:", deleteError);
+      return null;
+    }
+
+    if (nextPermissionIds.length === 0) {
+      return [];
+    }
+
+    const { data, error } = await supabase
+      .from("role_permissions")
+      .insert(
+        nextPermissionIds.map((permissionId) => ({
+          role_id: roleId,
+          permission_id: permissionId,
+        })),
+      )
+      .select();
+
+    if (error) {
+      console.error("Error assigning permission to role:", error);
+      return null;
+    }
+
+    return data || [];
+  } catch (error) {
+    console.error("Error in replaceRolePermissions:", error);
+    return null;
+  }
+};
+
+/**
+ * Remove permission from role
+ */
+export const removePermissionFromRole = async (roleId, permissionId) => {
+  try {
+    const { error } = await supabase
+      .from("role_permissions")
+      .delete()
+      .eq("role_id", roleId)
+      .eq("permission_id", permissionId);
+
+    if (error) {
+      console.error("Error removing permission from role:", error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Error in removePermissionFromRole:", error);
+    return false;
+  }
+};
+
+/**
+ * Bulk assign permissions to role
+ */
+export const bulkAssignPermissionsToRole = async (roleId, permissionIds) => {
+  try {
+    const records = permissionIds.map((permissionId) => ({
+      role_id: roleId,
+      permission_id: permissionId,
+    }));
+
+    const { data, error } = await supabase
+      .from("role_permissions")
+      .insert(records)
+      .select();
+
+    if (error) {
+      console.error("Error bulk assigning permissions:", error);
+      return [];
+    }
+
+    return data || [];
+  } catch (error) {
+    console.error("Error in bulkAssignPermissionsToRole:", error);
+    return [];
+  }
+};
+
+/**
+ * Clear all permissions from role
+ */
+export const clearRolePermissions = async (roleId) => {
+  try {
+    const { error } = await supabase
+      .from("role_permissions")
+      .delete()
+      .eq("role_id", roleId);
+
+    if (error) {
+      console.error("Error clearing role permissions:", error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Error in clearRolePermissions:", error);
+    return false;
+  }
+};
+
+export default {
+  getRolePermissions,
+  getRolePermissionNames,
+  getAllPermissions,
+  getPermissionsByModule,
+  getPermissionById,
+  getPermissionByName,
+  assignPermissionToRole,
+  replaceRolePermissions,
+  removePermissionFromRole,
+  bulkAssignPermissionsToRole,
+  clearRolePermissions,
+};
+
+========================================
+FILE: .\src\middleware\rbac.middleware.js
+========================================
+import jwt from "jsonwebtoken";
+import env from "../config/env.js";
+import supabase from "../config/supabase.js";
+import {
+  hasPermissionAccess,
+  hasRoleAccess,
+  isGuestRole,
+  isSuperAdminRole,
+  normalizeEnterpriseRole,
+  normalizeRoleCode,
+} from "../config/rbac.js";
+
+const normalizeRequiredPermissions = (requiredPermissions = []) => {
+  if (
+    requiredPermissions.length === 2 &&
+    requiredPermissions.every((permission) => !String(permission).includes(":"))
+  ) {
+    return [`${requiredPermissions[0]}:${requiredPermissions[1]}`];
+  }
+
+  return requiredPermissions;
+};
+
+const loadUserAccessProfile = async (userId) => {
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select(`
+    id,
+    email,
+    organization_id,
+    is_active,
+    status,
+    user_roles(role_id, roles(id, name, description))
+`)
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profileError) {
+    throw new Error("Unable to load the authenticated user's access profile.");
+  }
+
+  if (!profile) {
+    return {
+      blocked: true,
+      statusCode: 401,
+      message: "User account could not be verified.",
+    };
+  }
+
+  if (
+    profile &&
+    (profile.is_active === false ||
+      ["inactive", "suspended", "deleted"].includes(profile.status))
+  ) {
+    return {
+      blocked: true,
+      message: "User account is inactive",
+    };
+  }
+
+  const resolvedRole = normalizeEnterpriseRole(
+    profile.user_roles?.[0]?.roles?.name,
+  );
+
+  if (isGuestRole(resolvedRole)) {
+    return {
+      blocked: true,
+      message: "Guest accounts cannot access the employee portal",
+    };
+  }
+
+  const assignedRole = profile?.user_roles?.[0]?.roles || null;
+  const roleId = assignedRole?.id || null;
+  let permissions = [];
+
+  if (roleId) {
+    const { data: rolePermissions, error: permissionError } = await supabase
+      .from("role_permissions")
+      .select("permissions(name)")
+      .eq("role_id", roleId);
+
+    if (permissionError) {
+      throw new Error("Unable to load permissions for the authenticated user.");
+    }
+
+    permissions = (rolePermissions || [])
+      .map((item) => item.permissions?.name)
+      .filter(Boolean);
+  }
+
+  return {
+    blocked: false,
+    user: {
+      userId,
+      authUserId: userId,
+      email: profile.email || null,
+      role: resolvedRole,
+      roleCode: normalizeRoleCode(resolvedRole),
+      roleId,
+      organization_id: profile.organization_id || null,
+      permissions,
+    },
+  };
+};
+
+/**
+ * Authenticate User Middleware
+ * Validates JWT token and extracts user info (userId, email, role, permissions)
+ * Attaches decoded user to req.user and req.auth
+ *
+ * Usage: router.use(authenticateToken)
+ */
+export const authenticateToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Missing or invalid authorization header",
+        requestId: req.requestId || null,
+        correlationId: req.correlationId || null,
+      });
+    }
+
+    const token = authHeader.substring(7).trim();
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
+    } catch (verifyError) {
+      return res.status(401).json({
+        success: false,
+        message:
+          verifyError.name === "TokenExpiredError"
+            ? "Token has expired"
+            : "Invalid token",
+        requestId: req.requestId || null,
+        correlationId: req.correlationId || null,
+      });
+    }
+
+    if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token",
+        requestId: req.requestId || null,
+        correlationId: req.correlationId || null,
+      });
+    }
+
+    const userId = decoded.userId || decoded.sub;
+    if (typeof userId !== "string" || !userId.trim()) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token",
+        requestId: req.requestId || null,
+        correlationId: req.correlationId || null,
+      });
+    }
+
+    const accessProfile = await loadUserAccessProfile(userId);
+
+    if (accessProfile.blocked) {
+      return res.status(accessProfile.statusCode || 403).json({
+        success: false,
+        message: accessProfile.message,
+        requestId: req.requestId || null,
+        correlationId: req.correlationId || null,
+      });
+    }
+
+    // Attach DB-backed user info to request.
+    req.user = accessProfile.user;
+
+    // Also attach to req.auth for backward compatibility
+    req.auth = {
+      ...accessProfile.user,
+      token,
+    };
+
+    next();
+  } catch (error) {
+    console.error("Authentication access verification failed.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      requestId: req.requestId || null,
+    });
+    return res.status(503).json({
+      success: false,
+      message: "Unable to verify user access.",
+      requestId: req.requestId || null,
+      correlationId: req.correlationId || null,
+    });
+  }
+};
+
+/**
+ * Authorization Middleware - Check User Roles
+ * Verifies user has one of the required roles
+ * Must be used after authenticateToken
+ *
+ * Usage: router.get("/admin", authenticateToken, authorizeRoles("Admin", "Super Admin"), handler)
+ */
+export const authorizeRoles = (...allowedRoles) => {
+  if (!allowedRoles || allowedRoles.length === 0) {
+    return (_req, _res, next) => next();
+  }
+
+  return (req, res, next) => {
+    try {
+      if (!req.user?.userId) {
+        return res.status(401).json({
+          success: false,
+          message: "User authentication required",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+        });
+      }
+
+      const userRole = normalizeEnterpriseRole(
+        req.user.role || req.user.roleCode,
+      );
+
+      if (!hasRoleAccess(userRole, allowedRoles)) {
+        return res.status(403).json({
+          success: false,
+          message: "Access denied.",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Role authorization error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Authorization check failed",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+      });
+    }
+  };
+};
+
+/**
+ * Authorization Middleware - Check Permissions
+ * Verifies user has at least one of the required permissions from JWT
+ * Super Admin role grants all permissions automatically
+ * Must be used after authenticateToken
+ *
+ * Usage: router.get("/users", authenticateToken, authorizePermissions("users:view"), handler)
+ */
+export const authorizePermissions = (...requiredPermissions) => {
+  if (!requiredPermissions || requiredPermissions.length === 0) {
+    return (_req, _res, next) => next();
+  }
+
+  return (req, res, next) => {
+    try {
+      if (!req.user?.userId) {
+        return res.status(401).json({
+          success: false,
+          message: "User authentication required",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+        });
+      }
+
+      const userPermissions = req.user.permissions || [];
+      const normalizedRequiredPermissions =
+        normalizeRequiredPermissions(requiredPermissions);
+
+      if (
+        !hasPermissionAccess(
+          req.user.role || req.user.roleCode,
+          normalizedRequiredPermissions,
+          userPermissions,
+        )
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Insufficient permissions.",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Permission authorization error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Authorization check failed",
+          requestId: req.requestId || null,
+          correlationId: req.correlationId || null,
+      });
+    }
+  };
+};
+
+/**
+ * Authorization Middleware - Require Super Admin
+ * Convenience middleware for super admin-only operations
+ * Must be used after authenticateToken
+ *
+ * Usage: router.delete("/system/reset", authenticateToken, requireSuperAdmin, handler)
+ */
+export const requireSuperAdmin = (req, res, next) => {
+  try {
+    if (!req.user?.userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User authentication required",
+      });
+    }
+
+    if (!isSuperAdminRole(req.user.role || req.user.roleCode)) {
+      return res.status(403).json({
+        success: false,
+        message: "Super Admin access required",
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error("Super admin check error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Authorization check failed",
+    });
+  }
+};
+
+export default {
+  authenticateToken,
+  authorizeRoles,
+  authorizePermissions,
+  requireSuperAdmin,
+};
+
+========================================
+FILE: .\src\config\rbac.js
+========================================
+/**
+ * Enterprise RBAC — single source of truth for roles and permission checks (backend).
+ */
+
+export const ENTERPRISE_ROLES = Object.freeze([
+  "Super Admin",
+  "Admin",
+  "HR Manager",
+  "Finance Manager",
+  "Visa Officer",
+  "Employee",
+  "Guest",
+]);
+
+/** Higher level = broader access within the org */
+export const ROLE_LEVEL = Object.freeze({
+  Guest: 0,
+  Employee: 10,
+  "Visa Officer": 20,
+  "Finance Manager": 30,
+  "HR Manager": 30,
+  Admin: 40,
+  "Super Admin": 50,
+});
+
+const ROLE_ALIAS_TO_CANONICAL = Object.freeze({
+  super_admin: "Super Admin",
+  "super admin": "Super Admin",
+  superadmin: "Super Admin",
+  admin: "Admin",
+  administrator: "Admin",
+  hr: "HR Manager",
+  "hr manager": "HR Manager",
+  hr_manager: "HR Manager",
+  finance: "Finance Manager",
+  "finance manager": "Finance Manager",
+  finance_manager: "Finance Manager",
+  "visa officer": "Visa Officer",
+  visa_officer: "Visa Officer",
+  case_manager: "Visa Officer",
+  "case manager": "Visa Officer",
+  agent: "Visa Officer",
+  sales: "Employee",
+  manager: "Admin",
+  employee: "Employee",
+  customer: "Guest",
+  guest: "Guest",
+});
+
+export const normalizeEnterpriseRole = (role = "") => {
+  const trimmed = String(role || "").trim();
+  if (!trimmed) {
+    return "Employee";
+  }
+
+  if (ENTERPRISE_ROLES.includes(trimmed)) {
+    return trimmed;
+  }
+
+  const aliasKey = trimmed.toLowerCase().replace(/\s+/g, " ");
+  const underscored = aliasKey.replace(/\s+/g, "_");
+
+  return (
+    ROLE_ALIAS_TO_CANONICAL[trimmed] ||
+    ROLE_ALIAS_TO_CANONICAL[aliasKey] ||
+    ROLE_ALIAS_TO_CANONICAL[underscored] ||
+    "Employee"
+  );
+};
+
+export const normalizeRoleCode = (role = "") =>
+  normalizeEnterpriseRole(role).toLowerCase().replace(/\s+/g, "_");
+
+export const isSuperAdminRole = (role) =>
+  normalizeRoleCode(role) === "super_admin";
+
+export const isGuestRole = (role) => normalizeRoleCode(role) === "guest";
+
+export const roleLevel = (role) => ROLE_LEVEL[normalizeEnterpriseRole(role)] ?? 0;
+
+export const hasRoleAccess = (userRole, allowedRoles = []) => {
+  if (!allowedRoles.length) {
+    return true;
+  }
+
+  if (!userRole) {
+    return false;
+  }
+
+  const canonical = normalizeEnterpriseRole(userRole);
+
+  if (isGuestRole(canonical)) {
+    return false;
+  }
+
+  if (isSuperAdminRole(canonical)) {
+    return true;
+  }
+
+  return allowedRoles.some(
+    (allowed) => normalizeEnterpriseRole(allowed) === canonical,
+  );
+};
+
+export const hasPermissionAccess = (userRole, permissions = [], userPermissions = []) => {
+  if (isSuperAdminRole(userRole)) {
+    return true;
+  }
+
+  if (!permissions.length) {
+    return true;
+  }
+
+  const granted = new Set(
+    (userPermissions || []).map((permission) => String(permission)),
+  );
+
+  if (granted.has("*")) {
+    return true;
+  }
+
+  return permissions.some((required) => granted.has(String(required)));
+};
+
+========================================
+FILE: .\src\config\supabase.js
+========================================
+import { createClient } from "@supabase/supabase-js";
+import env from "./env.js";
+
+const clientOptions = {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false,
+  },
+};
+
+export const supabase = createClient(
+  env.supabaseUrl,
+  env.supabaseServiceRoleKey,
+  clientOptions
+);
+
+export const createSupabaseUserClient = (accessToken) => {
+  if (!env.supabaseAnonKey) {
+    throw new Error(
+      "SUPABASE_ANON_KEY is required for user-scoped Supabase access.",
+    );
+  }
+  if (typeof accessToken !== "string" || !accessToken.trim()) {
+    throw new Error("A user access token is required for user-scoped Supabase access.");
+  }
+
+  return createClient(
+    env.supabaseUrl,
+    env.supabaseAnonKey,
+    {
+      ...clientOptions,
+      global: {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    }
+  );
+};
+
+export default supabase;
