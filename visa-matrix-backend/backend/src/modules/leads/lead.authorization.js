@@ -23,6 +23,11 @@ export const authorizeLeadPermission = (permission) => (req, _res, next) => {
   return next();
 };
 
-export const authorizeLeadsView = authorizeLeadPermission("leads:view");
+const leadsViewPermissionGate = authorizeLeadPermission("leads:view");
+
+export function authorizeLeadsView(req, res, next) {
+  return leadsViewPermissionGate(req, res, next);
+}
+
 export const authorizeLeadsCreate = authorizeLeadPermission("crm:create");
 export const authorizeLeadsEdit = authorizeLeadPermission("crm:edit");

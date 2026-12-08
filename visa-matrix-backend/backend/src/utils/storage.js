@@ -1,8 +1,16 @@
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import logger from "../core/logger.js";
 import env from "../config/env.js";
-import supabase from "../config/supabaseClient.js";
-import { ApiError } from "./apiError.js";
+import { AuthenticationError, ForbiddenError, RequestValidationError } from "../core/errors.js";
+import { getApplication } from "../modules/applications/application.service.js";
+import {
+  buildStoragePath,
+  createSignedStorageUrl,
+  isAllowedDocumentUpload,
+  removeStoredFile,
+  uploadBufferToStorage,
+} from "./fileUpload.js";
+import { getRequiredOrganizationId } from "./tenantSecurity.js";
 
 const sanitizeFileName = (value) => {
   return String(value || "document")
@@ -12,9 +20,28 @@ const sanitizeFileName = (value) => {
     .replace(/^-|-$/g, "");
 };
 
+const requireDocumentOwner = (authContext = {}) => {
+  const organizationId = getRequiredOrganizationId(authContext);
+  if (typeof authContext.userId !== "string" || !authContext.userId.trim()) {
+    throw new AuthenticationError();
+  }
+  return organizationId;
+};
+
+const resolveOwnedApplication = async (applicationId, authContext, organizationId) => {
+  if (typeof applicationId !== "string" || !applicationId.trim()) {
+    throw new RequestValidationError("applicationId is required.");
+  }
+  const application = await getApplication(applicationId, authContext);
+  if (String(application.organization_id) !== String(organizationId)) {
+    throw new ForbiddenError("Document application must belong to the authenticated organization.");
+  }
+  return application;
+};
+
 const decodeBase64Content = (value) => {
   if (typeof value !== "string" || !value.trim()) {
-    throw new ApiError(400, "file_base64 must be a non-empty base64 string.");
+    throw new RequestValidationError("file_base64 must be a non-empty base64 string.");
   }
 
   const rawValue = value.includes("base64,")
@@ -23,14 +50,10 @@ const decodeBase64Content = (value) => {
 
   try {
     const buffer = Buffer.from(rawValue, "base64");
-
-    if (!buffer.length) {
-      throw new Error("Empty buffer");
-    }
-
+    if (!buffer.length) throw new Error("Empty buffer");
     return buffer;
   } catch {
-    throw new ApiError(400, "file_base64 is not valid base64 content.");
+    throw new RequestValidationError("file_base64 is not valid base64 content.");
   }
 };
 
@@ -40,55 +63,71 @@ export const uploadBase64Document = async ({
   fileName,
   fileBase64,
   contentType,
+  authContext,
 }) => {
+  const organizationId = requireDocumentOwner(authContext);
+  await resolveOwnedApplication(applicationId, authContext, organizationId);
+
   const buffer = decodeBase64Content(fileBase64);
-  const extension = path.extname(fileName || "").toLowerCase();
-  const safeBaseName = sanitizeFileName(
-    path.basename(fileName || documentType || "document", extension)
-  );
-  const objectPath = `applications/${applicationId}/${Date.now()}-${randomUUID()}-${safeBaseName}${extension}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(env.storageBucket)
-    .upload(objectPath, buffer, {
-      contentType: contentType || "application/octet-stream",
-      upsert: false,
-    });
-
-  if (uploadError) {
-    throw new ApiError(
-      500,
-      `Failed to upload document to Supabase Storage: ${uploadError.message}`
+  const safeFileName = sanitizeFileName(path.basename(fileName || documentType || "document"));
+  const file = { originalname: safeFileName, mimetype: contentType };
+  if (!isAllowedDocumentUpload(file)) {
+    throw new RequestValidationError(
+      "Unsupported document type. Upload a PDF, JPG, PNG, or DOCX file.",
     );
   }
+  if (buffer.byteLength > env.uploadsMaxFileSizeBytes) {
+    throw new RequestValidationError("Document exceeds the configured upload size limit.");
+  }
 
-  const { data, error: signedUrlError } = await supabase.storage
-    .from(env.storageBucket)
-    .createSignedUrl(objectPath, 300);
-  if (signedUrlError || !data?.signedUrl) {
-    throw new ApiError(500, "Failed to create a secure document link.");
+  const storagePath = buildStoragePath({
+    organizationId,
+    applicationId,
+    originalName: safeFileName,
+  });
+  await uploadBufferToStorage({
+    buffer,
+    contentType,
+    storagePath,
+    organizationId,
+    applicationId,
+  });
+  let fileUrl;
+  try {
+    fileUrl = await createSignedStorageUrl(storagePath, {
+      organizationId,
+      applicationId,
+    });
+  } catch (error) {
+    try {
+      await removeStoredFile(storagePath, { organizationId, applicationId });
+    } catch (cleanupError) {
+      logger.error("Uploaded base64 document cleanup failed", {
+        uploadError: error instanceof Error ? error.message : "Unknown error",
+        cleanupError:
+          cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+      });
+    }
+    throw error;
   }
 
   return {
-    fileUrl: data.signedUrl,
-    storagePath: objectPath,
-    fileName: `${safeBaseName}${extension}`,
+    fileUrl,
+    storagePath,
+    fileName: safeFileName,
     sizeBytes: buffer.byteLength,
   };
 };
 
-export const removeStoredDocument = async (storagePath) => {
-  if (!storagePath) {
-    return;
-  }
-
-  const { error } = await supabase.storage
-    .from(env.storageBucket)
-    .remove([storagePath]);
-
-  if (error) {
-    console.error(
-      `[WARN] Failed to delete storage object ${storagePath}: ${error.message}`
-    );
-  }
+export const removeStoredDocument = async (
+  storagePath,
+  { applicationId, authContext } = {},
+) => {
+  const organizationId = requireDocumentOwner(authContext);
+  await resolveOwnedApplication(applicationId, authContext, organizationId);
+  await removeStoredFile(storagePath, {
+    organizationId,
+    applicationId,
+    allowLegacyApplicationPath: true,
+  });
 };

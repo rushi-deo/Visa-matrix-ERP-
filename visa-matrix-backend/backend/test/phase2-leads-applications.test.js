@@ -15,6 +15,8 @@ const customerB = "88888888-8888-4888-8888-888888888888";
 const applicationA = "99999999-9999-4999-8999-999999999999";
 const applicationB = "aaaaaaaa-0000-4000-8000-000000000001";
 const applicationCrossCustomer = "aaaaaaaa-0000-4000-8000-000000000002";
+const invoiceA = "aaaaaaaa-0000-4000-8000-000000000003";
+const invoiceCrossTenant = "aaaaaaaa-0000-4000-8000-000000000004";
 
 const tables = {};
 const requests = [];
@@ -70,6 +72,10 @@ const makeInitialTables = () => ({
     { id: customerA, organization_id: organizationA, full_name: "Customer A" },
     { id: customerB, organization_id: organizationB, full_name: "Customer B" },
   ],
+  invoices: [
+    { id: invoiceA, application_id: applicationA, organization_id: organizationA, status: "paid" },
+    { id: invoiceCrossTenant, application_id: applicationA, organization_id: organizationB, status: "paid" },
+  ],
   applications: [
     {
       id: applicationA,
@@ -97,7 +103,10 @@ const makeInitialTables = () => ({
   ],
   countries: [],
   visa_types: [],
-  payments: [],
+  payments: [
+    { id: "bbbbbbbb-0000-4000-8000-000000000001", invoice_id: invoiceA, organization_id: organizationA, payment_status: "paid", created_at: "2026-01-01T00:00:00.000Z" },
+    { id: "bbbbbbbb-0000-4000-8000-000000000002", invoice_id: invoiceCrossTenant, organization_id: organizationA, payment_status: "paid", created_at: "2026-01-02T00:00:00.000Z" },
+  ],
   workflows: [],
 });
 
@@ -325,7 +334,8 @@ test("application list reads and all related ownership lookups stay inside the a
   const result = await applicationService.getApplications({}, actorA);
   assert.deepEqual(result.items.map((item) => item.id), [applicationA]);
   assert.equal(result.items[0].customer_name, "Customer A");
-  for (const table of ["applications", "customers", "profiles", "payments", "workflows"]) {
+  assert.equal(result.items[0].payment_status, "paid");
+  for (const table of ["applications", "customers", "profiles", "invoices", "payments", "workflows"]) {
     const calls = requests.filter((entry) => entry.table === table && entry.method === "GET");
     assert.ok(calls.length > 0, `${table} ownership lookup was expected`);
     assert.ok(calls.every((entry) => entry.search.includes(`organization_id=eq.${organizationA}`)), `${table} must be organization scoped`);

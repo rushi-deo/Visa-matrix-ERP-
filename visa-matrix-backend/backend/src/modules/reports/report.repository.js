@@ -22,7 +22,6 @@ export const fetchPaymentsForReport = async (authContext) => {
     .from("payments")
     .select("*")
     .eq("organization_id", organizationId)
-    .not("invoice_id", "is", null);
 
   if (error) {
     throw fromSupabaseError(error, "Failed to load payments report.");
@@ -30,19 +29,38 @@ export const fetchPaymentsForReport = async (authContext) => {
 
   const payments = data || [];
   const invoiceIds = [...new Set(payments.map((payment) => payment.invoice_id).filter(Boolean))];
-  if (!invoiceIds.length) return [];
+  const applicationIds = [...new Set(payments.map((payment) => payment.application_id).filter(Boolean))];
 
-  const { data: invoices, error: invoiceError } = await supabase
-    .from("invoices")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .in("id", invoiceIds);
-  if (invoiceError) {
-    throw fromSupabaseError(invoiceError, "Failed to validate payment invoices for report.");
+  const [invoiceResult, applicationResult] = await Promise.all([
+    invoiceIds.length
+      ? supabase
+          .from("invoices")
+          .select("id")
+          .eq("organization_id", organizationId)
+          .in("id", invoiceIds)
+      : Promise.resolve({ data: [], error: null }),
+    applicationIds.length
+      ? supabase
+          .from("applications")
+          .select("id")
+          .eq("organization_id", organizationId)
+          .in("id", applicationIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  if (invoiceResult.error) {
+    throw fromSupabaseError(invoiceResult.error, "Failed to validate payment invoices for report.");
+  }
+  if (applicationResult.error) {
+    throw fromSupabaseError(applicationResult.error, "Failed to validate payment applications for report.");
   }
 
-  const scopedInvoiceIds = new Set((invoices || []).map((invoice) => String(invoice.id)));
-  return payments.filter((payment) => scopedInvoiceIds.has(String(payment.invoice_id)));
+  const scopedInvoiceIds = new Set((invoiceResult.data || []).map((invoice) => String(invoice.id)));
+  const scopedApplicationIds = new Set((applicationResult.data || []).map((application) => String(application.id)));
+  return payments.filter((payment) =>
+    (!payment.invoice_id || scopedInvoiceIds.has(String(payment.invoice_id))) &&
+    (!payment.application_id || scopedApplicationIds.has(String(payment.application_id)))
+  );
 };
 
 export const fetchUsersForReport = async (authContext) => {

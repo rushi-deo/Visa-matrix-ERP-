@@ -1,0 +1,216 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208153655
+Username: RUUSHI\Admin
+RunAs User: RUUSHI\Admin
+Configuration Name: 
+Machine: RUUSHI (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -noexit -command try { . "c:\Users\Admin\AppData\Local\Programs\Microsoft VS Code\fd90a6deb0\resources\app\out\vs\workbench\contrib\terminal\common\scripts\shellIntegration.ps1" } catch {}
+Process ID: 18336
+PSVersion: 5.1.26100.10068
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10068
+BuildVersion: 10.0.26100.10068
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is C:\Users\Admin\Visa Matrix ERP\production-readiness\MASTER_TERMINAL_AUDIT_20261208-153654.txt
+
+==================================================
+1. PROJECT AND GIT STATUS
+==================================================
+
+
+
+
+
+==================================================
+2. PHASE 1 — FOUNDATION AND RBAC
+==================================================
+
+
+==================================================
+3. PHASE 2 — LEADS AND APPLICATIONS
+==================================================
+src\modules\leads : True
+src\modules\applications : True
+test\leads-api.test.js : True
+test\phase2-leads-applications.test.js : True
+
+==================================================
+4. PHASE 3 — AUDIT AND COMMUNICATIONS
+==================================================
+src\modules\communication : True
+src\modules\audit : False
+test\communication-tenant.test.js : True
+
+==================================================
+5. PHASE 4 — FINANCE
+==================================================
+src\modules\invoices : True
+src\modules\payments : True
+src\modules\quotations : False
+test\finance-tenant.test.js : True
+test\finance-validation.test.js : True
+test\finance-pricing-tenant.test.js : True
+
+==================================================
+6. PHASE 5 — DOCUMENTS AND STORAGE
+==================================================
+src\modules\documents : True
+src\utils\storage.js : True
+src\utils\fileUpload.js : True
+test\document-tenant.test.js : True
+
+==================================================
+7. PHASE 6 — RLS AND TENANT ISOLATION
+==================================================
+Name                                          Length Last
+                                                     Writ
+                                                     eTim
+                                                     e
+----                                          ------ ----
+20261208043431_identity_tenant_foundation.sql   6416 1...
+20261208043432_rbac.sql                         9971 1...
+README.md                                       4203 1...
+                                               12769 1...
+Phase 6 SQL candidate exists. NOT EXECUTED.
+
+==================================================
+8. PHASE 7 — STAGING INITIALIZATION
+==================================================
+
+supabase\config.toml : False
+supabase\config.json : False
+supabase\config.jsonc : True
+supabase\seed.sql : False
+
+==================================================
+9. ACTIVE SQL MIGRATION INVENTORY
+==================================================
+Migration count: 24
+
+
+
+Name                                                    L
+                                                        e
+                                                        n
+                                                        g
+                                                        t
+                                                        h
+----                                                    -
+20260306_admin_dashboard.sql                            3
+20260310_auth_and_erp_repair.sql                        9
+20260311_visa_matrix_erp_core.sql                       4
+20260406_extend_invoices_for_visa_pricing.sql           2
+20260406_visa_fees_import_access.sql                    0
+20260415_relational_pricing_lookup.sql                  4
+20260422_form_configs.sql                               9
+20260427_backend_standardization_audit_state.sql        4
+20260427_visa_type_requirements_select_policy.sql       4
+20260515_rbac_schema.sql                                5
+20260518_create_profiles_table.sql                      5
+20260518_enterprise_rbac_admin.sql                      2
+20260522_enterprise_auth_system.sql                     8
+20260523_enterprise_role_guest.sql                      9
+20260524_employee_identity_hierarchy.sql                5
+20260527_accounts_module_permissions.sql                8
+20260609_reconcile_customers_schema.sql                 3
+20260720_forms_module_upgrade.sql                       2
+20260908_audit_contract.sql                             7
+20260908_customer_organization_ownership.sql            0
+20261123_form_configs_and_nexus_permissions.sql         3
+20261123_private_document_storage.sql                   3
+20261123_tenant_ownership_and_rls_repair.sql            0
+20261208_phase5_document_ownership_storage_security.sql 2
+
+
+
+Duplicate date/version prefixes:
+
+Name     Count
+----     -----
+20260406     2
+20260427     2
+20260518     2
+20260908     2
+20261123     3
+
+
+
+==================================================
+10. REVIEW SQL CANDIDATES
+==================================================
+
+production-readiness\staging-baseline-review
+
+Name                                              Length
+----                                              ------
+20261208043431_identity_tenant_foundation.sql        591
+20261208043432_rbac.sql                              621
+20261208043433_reference_and_forms.sql               416
+20261208043434_crm_applications_audit.sql            445
+20261208043435_documents_storage.sql                 484
+20261208043436_pricing_finance_communications.sql    420
+20261208043437_hr_workflows_notifications.sql        406
+20261208043438_security_acceptance.sql               481
+20261208_phase6_rls_tenant_isolation.sql           12769
+
+
+
+production-readiness\staging-baseline-implementation-review
+
+Name                                          Length Last
+                                                     Writ
+                                                     eTim
+                                                     e
+----                                          ------ ----
+20261208043431_identity_tenant_foundation.sql   6416 1...
+20261208043432_rbac.sql                         9971 1...
+
+
+
+==================================================
+11. FULL BACKEND TEST SUITE
+==================================================
+Available scripts:
+
+
+start         : node src/server.js
+dev           : node --watch src/server.js
+test          : node --import ./tools/env-for-tests.js
+                --test
+worker        : node src/server.js
+seed:admin    : node seed-admin.js
+convert:forms : node tools/form-converter/index.js
+build         : node tools/build-check.js
+lint          : eslint src routes test tools
+                --max-warnings=0
+
+
+
+
+
+
+==================================================
+12. FINAL GIT VALIDATION
+==================================================
+
+
+Final Git status:
+
+
+==================================================
+13. SAFETY SUMMARY
+==================================================
+No SQL was executed.
+No Supabase database was contacted.
+No migrations were deployed.
+No Production or Staging data was modified.
+No Git commit or push was performed.
+**********************
+Windows PowerShell transcript end
+End time: 20261208153717
+**********************

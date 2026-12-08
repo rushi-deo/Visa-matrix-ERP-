@@ -29,17 +29,23 @@ const listQuerySchema = z.object({
 
 const uploadBodySchema = z.object({
   applicationId: z.string().uuid(),
+  customerId: z.string().uuid().optional(),
+  customer_id: z.string().uuid().optional(),
   documentType: z.string().min(2).max(100).optional(),
   document_type: z.string().min(2).max(100).optional(),
-});
+}).strict();
 
 const updateBodySchema = z
   .object({
     document_type: z.string().optional(),
     status: z.string().optional(),
     verification_status: z.string().optional(),
+    application_id: z.string().uuid().optional(),
+    applicationId: z.string().uuid().optional(),
+    customer_id: z.string().uuid().optional(),
+    customerId: z.string().uuid().optional(),
   })
-  .passthrough()
+  .strict()
   .refine((payload) => Object.keys(payload).length > 0, {
     message: "At least one field must be provided.",
   });

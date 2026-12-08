@@ -54,7 +54,7 @@ test("all staging bootstrap package SQL scripts are read-only", () => {
   }
 });
 
-test("all 23 backend migration backups match their source hashes", () => {
+test("all 24 backend migration backups match their source hashes", () => {
   const migrationsDirectory = fileURLToPath(
     new URL("../supabase/migrations/", import.meta.url),
   );
@@ -68,7 +68,7 @@ test("all 23 backend migration backups match their source hashes", () => {
     .filter((name) => name.toLowerCase().endsWith(".sql"))
     .sort();
 
-  assert.equal(sourceFiles.length, 23);
+  assert.equal(sourceFiles.length, 24);
   assert.deepEqual(backupFiles, sourceFiles);
   for (const filename of sourceFiles) {
     const sourceHash = crypto

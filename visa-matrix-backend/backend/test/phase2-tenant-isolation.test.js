@@ -55,8 +55,8 @@ const tables = {
     { id: "application-b", organization_id: organizationB, application_status: "rejected", country_id: "ca" },
   ],
   payments: [
-    { id: "payment-a", organization_id: organizationA, amount: 25, currency: "USD", payment_status: "paid" },
-    { id: "payment-b", organization_id: organizationB, amount: 500, currency: "USD", payment_status: "failed" },
+    { id: "payment-a", organization_id: organizationA, application_id: "application-a", amount: 25, currency: "USD", payment_status: "paid" },
+    { id: "payment-b", organization_id: organizationB, application_id: "application-b", amount: 500, currency: "USD", payment_status: "failed" },
   ],
   tasks: [
     { id: "task-a", organization_id: organizationA, assigned_to: "agent-a", status: "completed" },
@@ -140,7 +140,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (request.method === "GET") {
-    const result = url.searchParams.has("id") ? matched[0] ?? null : matched;
+    const result = url.searchParams.get("id")?.startsWith("eq.") ? matched[0] ?? null : matched;
     sendJson(response, 200, result, { "content-range": `0-${Math.max(matched.length - 1, 0)}/${matched.length}` });
     return;
   }
@@ -275,6 +275,11 @@ test("Phase 2 tenant isolation scopes Employees, Reports, Departments and Admin"
     for (const table of ["applications", "payments", "profiles", "tasks"]) {
       assert.ok(requests.some((entry) => entry.table === table && entry.search.includes(`organization_id=eq.${organizationA}`)), `${table} report must filter by organization`);
     }
+    assert.ok(requests.some((entry) =>
+      entry.table === "applications" &&
+      entry.search.includes("id=in.") &&
+      entry.search.includes(`organization_id=eq.${organizationA}`),
+    ), "payment application relationships must be validated inside the organization");
   });
 
   await t.test("Departments scope reads, creates, updates and deletes", async () => {
