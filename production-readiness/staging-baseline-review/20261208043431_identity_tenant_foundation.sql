@@ -1,0 +1,9 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 1 of 8. Proposed version: 20261208043431.
+-- Scope: organizations and the Auth-linked profile/tenant foundation.
+-- Canonical identity: profiles.id is the auth.users UUID; organization_id is
+-- the single required tenant UUID. Supabase-managed schemas are preserved.
+-- Remaining gates: trusted organization assignment, public registration
+-- provisioning, and compatibility for mounted legacy /api/users callers.
+-- No default organization, privileged role, seed account, or password is
+-- authorized by this review.

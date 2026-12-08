@@ -7,6 +7,7 @@ import {
   createLeadRecord,
   updateLeadRecord,
   deleteLeadRecord,
+  convertLeadRecord,
 } from "./lead.service.js";
 
 export const listLeadsController = asyncHandler(
@@ -56,3 +57,8 @@ export const deleteLeadController = asyncHandler(
     return sendSuccess(res, data);
   }
 );
+
+export const convertLeadController = asyncHandler(async (req, res) => {
+  const data = await convertLeadRecord(req.params.id, req.user);
+  return sendSuccess(res, data);
+});

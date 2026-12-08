@@ -1,7 +1,4 @@
 import { ForbiddenError } from "../core/errors.js";
-import { normalizeRoleCode } from "../config/rbac.js";
-
-const ADMIN_TENANT_ROLES = new Set(["admin", "super_admin"]);
 
 export const getAuthRole = (authContext = {}) =>
   authContext.role ||
@@ -17,15 +14,21 @@ export const getAuthOrganizationId = (authContext = {}) =>
   authContext.user?.organizationId ||
   null;
 
-export const canBypassTenantCheck = (authContext = {}) =>
-  ADMIN_TENANT_ROLES.has(normalizeRoleCode(getAuthRole(authContext)));
+export const getRequiredOrganizationId = (authContext = {}) => {
+  const organizationId = getAuthOrganizationId(authContext);
+  if (typeof organizationId !== "string" || !organizationId.trim()) {
+    throw new ForbiddenError("User organization context is required.");
+  }
+
+  return organizationId;
+};
 
 export const getTenantOrganizationScope = (authContext = {}) => {
   const organizationId = getAuthOrganizationId(authContext);
-  if (!organizationId && !canBypassTenantCheck(authContext)) {
+  if (typeof organizationId !== "string" || !organizationId.trim()) {
     throw new ForbiddenError("User organization context is required.");
   }
-  return organizationId || null;
+  return organizationId;
 };
 
 const getResourceOrganizationId = (resource) =>
@@ -45,8 +48,6 @@ export const assertTenantAccess = (
     throw new ForbiddenError(`${resourceLabel} organization ownership is required.`);
   }
 
-  if (canBypassTenantCheck(authContext)) return resource;
-
   const authOrganizationId = getAuthOrganizationId(authContext);
   if (!authOrganizationId) {
     throw new ForbiddenError("User organization context is required.");
@@ -64,16 +65,6 @@ export const applyTenantToPayload = (payload = {}, authContext = {}) => {
   const authOrganizationId = getAuthOrganizationId(authContext);
   const payloadOrganizationId =
     nextPayload.organization_id || nextPayload.organizationId || null;
-
-  if (canBypassTenantCheck(authContext)) {
-    const organizationId = payloadOrganizationId || authOrganizationId;
-    if (!organizationId) {
-      throw new ForbiddenError("Organization ownership is required for new records.");
-    }
-    nextPayload.organization_id = organizationId;
-    delete nextPayload.organizationId;
-    return nextPayload;
-  }
 
   if (!authOrganizationId) {
     throw new ForbiddenError("User organization context is required.");

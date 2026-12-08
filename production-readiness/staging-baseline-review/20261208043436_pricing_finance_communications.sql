@@ -1,0 +1,6 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 6 of 8. Proposed version: 20261208043436.
+-- Scope: pricing source, quotations/items, invoices/items, payments, messages.
+-- Dependencies: approved organization and application/customer contracts.
+-- Obtain the visa_fees_import source definition; settle amount/tax fields,
+-- transaction boundaries, lifecycle, parent keys, and message fields first.

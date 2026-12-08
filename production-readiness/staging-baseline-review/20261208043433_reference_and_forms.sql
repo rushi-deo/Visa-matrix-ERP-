@@ -1,0 +1,7 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 3 of 8. Proposed version: 20261208043433.
+-- Scope: countries, visa_types, requirements/rules, then canonical
+-- form_configs.
+-- Dependencies: approved identifier types and catalog contracts.
+-- form_configs is canonical; do not create form_schemas. No form_responses
+-- contract was found. Resolve FK types and read/write policies before DDL.

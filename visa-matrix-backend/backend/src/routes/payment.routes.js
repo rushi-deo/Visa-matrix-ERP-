@@ -7,14 +7,15 @@ import { createPaymentController } from "../controllers/payment.controller.js";
 
 const router = Router();
 
-const bodySchema = z
+export const legacyPaymentCreateBodySchema = z
   .object({
-    invoiceId: z.string().min(1).optional(),
-    invoice_id: z.string().min(1).optional(),
+    invoiceId: z.string().uuid().optional(),
+    invoice_id: z.string().uuid().optional(),
     amount: z.coerce.number().positive().optional(),
     payment_method: z.string().min(1).optional(),
     paymentMethod: z.string().min(1).optional(),
   })
+  .strict()
   .refine((payload) => Boolean(payload.invoiceId || payload.invoice_id), "invoiceId is required.")
   .refine(
     (payload) => Boolean(payload.payment_method || payload.paymentMethod),
@@ -26,7 +27,7 @@ router.use(authMiddleware);
 router.post(
   "/payment/create",
   permissionMiddleware("payments", "create"),
-  requestValidator({ body: bodySchema }),
+  requestValidator({ body: legacyPaymentCreateBodySchema }),
   createPaymentController
 );
 

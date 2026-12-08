@@ -1,219 +1,186 @@
 import supabase from "../../config/supabase.js";
-import { fromSupabaseError } from "../../core/errors.js";
+import { ForbiddenError, NotFoundError, fromSupabaseError } from "../../core/errors.js";
 import {
   buildPaginationMeta,
   getPaginationOptions,
 } from "../../utils/pagination.js";
+import { normalizeRoleCode } from "../../config/rbac.js";
 
-const countTableRows = async (tableName) => {
+const requireOrganizationId = (organizationId) => {
+  if (typeof organizationId !== "string" || !organizationId.trim()) {
+    throw new ForbiddenError("User organization context is required.");
+  }
+  return organizationId;
+};
+
+const mapAdminUser = (user) => {
+  const assignments = user.user_roles || [];
+  const assigned = assignments.length === 1 ? assignments[0].roles : null;
+  const assignedRole =
+    assigned?.organization_id === user.organization_id ? assigned : null;
+  return {
+    id: user.id,
+    user_id: user.id,
+    auth_user_id: user.id,
+    name: user.full_name,
+    full_name: user.full_name,
+    email: user.email,
+    phone: user.phone,
+    role: assignedRole?.name || null,
+    roleId: assignedRole?.id || null,
+    roleCode: assignedRole ? normalizeRoleCode(assignedRole.name) : null,
+    organization_id: user.organization_id,
+    organization_name: user.organizations?.name || null,
+    is_active: user.is_active !== false && user.status !== "inactive",
+    status: user.status || (user.is_active === false ? "inactive" : "active"),
+    created_at: user.created_at,
+  };
+};
+
+const getScopedUser = async (userId, organizationId) => {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, organization_id")
+    .eq("id", userId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to verify admin user.");
+  if (!data) throw new NotFoundError("User not found.");
+  return data;
+};
+
+const countTableRows = async (tableName, organizationId) => {
   const { count, error } = await supabase
     .from(tableName)
-    .select("*", { head: true, count: "exact" });
-
-  if (error) {
-    throw fromSupabaseError(error, `Failed to count ${tableName}.`);
-  }
-
+    .select("*", { head: true, count: "exact" })
+    .eq("organization_id", organizationId);
+  if (error) throw fromSupabaseError(error, `Failed to count ${tableName}.`);
   return count || 0;
 };
 
-export const listAdminUsers = async ({
-  page = 1,
-  limit = 20,
-  search = "",
-} = {}) => {
+export const listAdminUsers = async (
+  { page = 1, limit = 20, search = "" } = {},
+  organizationId,
+) => {
+  const tenantId = requireOrganizationId(organizationId);
   const pagination = getPaginationOptions(page, limit);
   let query = supabase.from("profiles").select(
     `
         id,
-        user_id,
         full_name,
         email,
         phone,
-        role,
         organization_id,
         is_active,
         status,
         created_at,
         organizations(id, name),
-        user_roles(role_id, roles(id, name, description))
+        user_roles(role_id, roles(id, name, description, organization_id))
       `,
     { count: "exact" },
-  );
+  ).eq("organization_id", tenantId);
 
-  if (search) {
-    query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
-  }
+  const safeSearch = String(search || "").trim().replace(/[(),]/g, " ");
+  if (safeSearch) query = query.or(`full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%`);
 
-  query = query
+  const { data, error, count } = await query
     .order("created_at", { ascending: false })
     .range(pagination.from, pagination.to);
-
-  const { data, error, count } = await query;
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to load admin users.");
-  }
+  if (error) throw fromSupabaseError(error, "Failed to load admin users.");
 
   return {
-    items: (data || []).map((user) => {
-      const assignedRole = user.user_roles?.[0]?.roles || null;
-
-      return {
-        id: user.id,
-        auth_user_id: user.auth_user_id,
-        name: user.full_name,
-        full_name: user.full_name,
-        email: user.email,
-        phone: user.phone,
-        role: assignedRole?.name || user.role,
-        roleId: assignedRole?.id || null,
-        roleCode: assignedRole?.name || user.role,
-        organization_id: user.organization_id,
-        organization_name: user.organizations?.name || "Visa Matrix",
-        is_active: user.is_active !== false && user.status !== "inactive",
-        status:
-          user.status || (user.is_active === false ? "inactive" : "active"),
-        created_at: user.created_at,
-      };
-    }),
-    pagination: buildPaginationMeta(
-      count || 0,
-      pagination.page,
-      pagination.limit,
-    ),
+    items: (data || []).map(mapAdminUser),
+    pagination: buildPaginationMeta(count || 0, pagination.page, pagination.limit),
   };
 };
 
-export const updateAdminUserRole = async (userId, roleId) => {
+export const updateAdminUserRole = async (userId, roleId, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  await getScopedUser(userId, tenantId);
+
+  const { data: role, error: roleError } = await supabase
+    .from("roles")
+    .select("id")
+    .eq("id", roleId)
+    .eq("organization_id", tenantId)
+    .maybeSingle();
+  if (roleError) throw fromSupabaseError(roleError, "Failed to verify role.");
+  if (!role) throw new NotFoundError("Role not found in this organization.");
+
   const { error: deleteError } = await supabase
     .from("user_roles")
     .delete()
     .eq("user_id", userId);
-
-  if (deleteError) {
-    throw fromSupabaseError(deleteError, "Failed to clear existing user role.");
-  }
+  if (deleteError) throw fromSupabaseError(deleteError, "Failed to clear existing user role.");
 
   const { error: insertError } = await supabase.from("user_roles").insert({
     user_id: userId,
     role_id: roleId,
   });
-
-  if (insertError) {
-    throw fromSupabaseError(insertError, "Failed to assign user role.");
-  }
+  if (insertError) throw fromSupabaseError(insertError, "Failed to assign user role.");
 
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, email, role, organization_id, is_active, status, organizations(id, name), user_roles(role_id, roles(id, name, description))",
+      "id, full_name, email, phone, organization_id, is_active, status, created_at, organizations(id, name), user_roles(role_id, roles(id, name, description, organization_id))",
     )
     .eq("id", userId)
+    .eq("organization_id", tenantId)
     .maybeSingle();
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to load updated user.");
-  }
-
-  const assignedRole = data?.user_roles?.[0]?.roles || null;
-  return {
-    id: data.id,
-    name: data.full_name,
-    full_name: data.full_name,
-    email: data.email,
-    role: assignedRole?.name || data.role,
-    roleId: assignedRole?.id || null,
-    roleCode: assignedRole?.name || data.role,
-    organization_id: data.organization_id,
-    organization_name: data.organizations?.name || "Visa Matrix",
-    is_active: data.is_active !== false && data.status !== "inactive",
-    status: data.status || (data.is_active === false ? "inactive" : "active"),
-  };
+  if (error) throw fromSupabaseError(error, "Failed to load updated user.");
+  if (!data) throw new NotFoundError("User not found.");
+  return mapAdminUser(data);
 };
 
-export const updateAdminUserStatus = async (userId, isActive) => {
+export const updateAdminUserStatus = async (userId, isActive, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
   const nextStatus = isActive ? "active" : "inactive";
   const { data, error } = await supabase
     .from("profiles")
     .update({ is_active: isActive, status: nextStatus })
     .eq("id", userId)
+    .eq("organization_id", tenantId)
     .select(
-      "id, full_name, email, role, organization_id, is_active, status, organizations(id, name), user_roles(role_id, roles(id, name, description))",
+      "id, full_name, email, phone, organization_id, is_active, status, created_at, organizations(id, name), user_roles(role_id, roles(id, name, description, organization_id))",
     )
     .maybeSingle();
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to update user status.");
-  }
-
-  const assignedRole = data?.user_roles?.[0]?.roles || null;
-  return {
-    id: data.id,
-    name: data.full_name,
-    full_name: data.full_name,
-    email: data.email,
-    role: assignedRole?.name || data.role,
-    roleId: assignedRole?.id || null,
-    roleCode: assignedRole?.name || data.role,
-    organization_id: data.organization_id,
-    organization_name: data.organizations?.name || "Visa Matrix",
-    is_active: data.is_active !== false && data.status !== "inactive",
-    status: data.status || nextStatus,
-  };
+  if (error) throw fromSupabaseError(error, "Failed to update user status.");
+  if (!data) throw new NotFoundError("User not found.");
+  return mapAdminUser(data);
 };
 
-export const listAuditLogs = async ({
-  page = 1,
-  limit = 20,
-  entityType,
-  action,
-} = {}) => {
+export const listAuditLogs = async (
+  { page = 1, limit = 20, entityType, action } = {},
+  organizationId,
+) => {
+  const tenantId = requireOrganizationId(organizationId);
   const pagination = getPaginationOptions(page, limit);
-  let query = supabase.from("audit_logs").select("*", { count: "exact" });
+  let query = supabase
+    .from("audit_logs")
+    .select("*", { count: "exact" })
+    .eq("organization_id", tenantId);
+  if (entityType) query = query.eq("entity_type", entityType);
+  if (action) query = query.eq("action", action);
 
-  if (entityType) {
-    query = query.eq("entity_type", entityType);
-  }
-
-  if (action) {
-    query = query.eq("action", action);
-  }
-
-  query = query
+  const { data, error, count } = await query
     .order("created_at", { ascending: false })
     .range(pagination.from, pagination.to);
-
-  const { data, error, count } = await query;
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to load audit logs.");
-  }
+  if (error) throw fromSupabaseError(error, "Failed to load audit logs.");
 
   return {
     items: data || [],
-    pagination: buildPaginationMeta(
-      count || 0,
-      pagination.page,
-      pagination.limit,
-    ),
+    pagination: buildPaginationMeta(count || 0, pagination.page, pagination.limit),
   };
 };
 
-export const getSystemStats = async () => {
+export const getSystemStats = async (organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
   const [users, customers, applications, payments, tasks] = await Promise.all([
-    countTableRows("profiles"),
-    countTableRows("customers"),
-    countTableRows("applications"),
-    countTableRows("payments"),
-    countTableRows("tasks"),
+    countTableRows("profiles", tenantId),
+    countTableRows("customers", tenantId),
+    countTableRows("applications", tenantId),
+    countTableRows("payments", tenantId),
+    countTableRows("tasks", tenantId),
   ]);
-
-  return {
-    users,
-    customers,
-    applications,
-    payments,
-    tasks,
-  };
+  return { users, customers, applications, payments, tasks };
 };

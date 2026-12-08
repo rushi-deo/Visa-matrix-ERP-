@@ -3,7 +3,7 @@ import { sendSuccess } from "../../core/response.js";
 import { getUserById, getUsers, updateUser } from "./user.service.js";
 
 export const listUsersController = asyncHandler(async (req, res) => {
-  const data = await getUsers(req.query);
+  const data = await getUsers(req.query, req.auth);
   return sendSuccess(res, data);
 });
 

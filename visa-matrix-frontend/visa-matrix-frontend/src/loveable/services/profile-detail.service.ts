@@ -1,6 +1,4 @@
 import {
-  BadgeCheck,
-  CalendarClock,
   CheckCircle2,
   Download,
   FilePlus2,
@@ -11,7 +9,6 @@ import {
   RefreshCcw,
   Send,
   ShieldCheck,
-  UserCheck,
   UserCog,
   UserX,
 } from "lucide-react";
@@ -34,6 +31,21 @@ import type {
   ProfileTable,
   ProfileTimelineItem,
 } from "@/types/profile-detail";
+import { getLead } from "../../services/leads.service";
+
+type ApiLead = {
+  id: string | number;
+  leadName: string;
+  email: string;
+  phone: string;
+  leadSource: string;
+  interestedCountry: string;
+  visaType: string;
+  status: string;
+  assignedAgent: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
 
 const wait = (ms = 280) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
@@ -48,12 +60,6 @@ function initials(name: string) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
-}
-
-function dateFromSeed(seed: number, monthOffset = 0) {
-  const month = ((seed + monthOffset) % 12) + 1;
-  const day = ((seed * 7) % 27) + 1;
-  return `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 function timeline(subject: string, owner: string): ProfileTimelineItem[] {
@@ -323,66 +329,38 @@ function customerProfile(lead: Lead): ProfileDetail {
   };
 }
 
-function leadProfile(lead: Lead): ProfileDetail {
-  const followUps = [
-    { date: dateFromSeed(1), type: "Call", owner: lead.owner, status: "Pending" },
-    { date: dateFromSeed(2), type: "Email", owner: lead.owner, status: "Completed" },
-  ];
-  const activities = [
-    { event: "Lead captured", source: lead.source, actor: "CRM Automation", time: lead.created },
-    { event: "Qualification call", source: "Phone", actor: lead.owner, time: dateFromSeed(4) },
-  ];
-
+function leadProfile(lead: ApiLead): ProfileDetail {
+  const title = lead.leadName || "Lead";
   return {
-    id: lead.id,
+    id: String(lead.id),
     entity: "lead",
-    title: lead.name,
-    subtitle: `${lead.source} lead interested in ${lead.country}`,
-    eyebrow: `Lead ${lead.id.toUpperCase()}`,
-    initials: initials(lead.name),
-    badges: [
-      { label: "Stage", value: lead.stage },
-      { label: "Score", value: lead.stage === "Qualified" ? "86" : "72" },
-    ],
-    metrics: [
-      { label: "Lead Score", value: lead.stage === "Qualified" ? "86" : "72" },
-      { label: "Potential Value", value: money(lead.value) },
-      { label: "Follow-ups", value: "2" },
-      { label: "Assigned Agent", value: lead.owner },
-    ],
-    actions: [
-      { key: "convert", label: "Convert To Customer", icon: UserCheck, kind: "confirm", module: "crm", permission: "edit", confirmLabel: "Convert" },
-      { key: "followup", label: "Schedule Follow-Up", icon: CalendarClock, kind: "drawer", module: "crm", permission: "edit", fields: [{ name: "date", label: "Follow-up date", type: "date", required: true }, { name: "type", label: "Type", type: "select", required: true, options: ["Call", "Email", "Meeting", "WhatsApp"] }] },
-      { key: "note", label: "Add Note", icon: Pencil, kind: "drawer", module: "crm", permission: "edit", fields: noteFields, variant: "outline" },
-      { key: "reassign", label: "Reassign Agent", icon: UserCog, kind: "drawer", module: "crm", permission: "edit", fields: [{ name: "agent", label: "Agent", type: "select", required: true, options: employees.slice(0, 6).map((employee) => employee.name), defaultValue: lead.owner }], variant: "outline" },
-      { key: "lost", label: "Mark Lost", icon: UserX, kind: "confirm", module: "crm", permission: "edit", variant: "destructive", destructive: true, confirmLabel: "Mark lost" },
-      { key: "won", label: "Mark Won", icon: BadgeCheck, kind: "confirm", module: "crm", permission: "edit", confirmLabel: "Mark won", variant: "outline" },
-    ],
+    title,
+    subtitle: "This prospect is view-only while CRM workflows are being prepared.",
+    eyebrow: `Lead ${String(lead.id)}`,
+    initials: initials(title),
+    badges: lead.status ? [{ label: "Status", value: lead.status }] : [],
+    metrics: [],
+    actions: [],
     tabs: [
       {
         value: "overview",
         label: "Overview",
-        sections: personSections({
-          personal: {
-            Source: lead.source,
-            "Lead Score": lead.stage === "Qualified" ? "86" : "72",
-            "Interested Country": lead.country,
-            "Interested Visa Type": "Business Visa",
-          },
-          contact: { Email: lead.email, Phone: lead.phone },
-          assignment: {
-            "Assigned Agent": lead.owner,
-            "Follow-Up Schedule": dateFromSeed(1),
-            "Conversion Status": lead.stage,
-          },
-        }),
+        sections: [{
+          title: "Lead details",
+          fields: [
+            { label: "Email", value: lead.email },
+            { label: "Phone", value: lead.phone },
+            { label: "Source", value: lead.leadSource },
+            { label: "Interested Country", value: lead.interestedCountry },
+            { label: "Visa Type", value: lead.visaType },
+            { label: "Assigned Agent", value: lead.assignedAgent },
+            { label: "Created", value: lead.createdAt ?? "" },
+            { label: "Updated", value: lead.updatedAt ?? "" },
+          ],
+        }],
       },
-      { value: "followups", label: "Follow Ups", tables: [makeTable("Follow-Up Schedule", followUps)] },
-      { value: "activities", label: "Activities", tables: [makeTable("Activities", activities)] },
-      { value: "notes", label: "Notes", notes: notes(lead.name) },
-      { value: "timeline", label: "Timeline", timeline: timeline(lead.name, lead.owner) },
     ],
-    auditLog: auditLog(lead.name),
+    auditLog: [],
   };
 }
 
@@ -525,6 +503,10 @@ export interface ProfileDetailService {
 
 export const profileDetailService: ProfileDetailService = {
   async getProfile(entity, id) {
+    if (entity === "lead") {
+      return leadProfile(await getLead(id));
+    }
+
     await wait();
 
     if (id === "error") {
@@ -539,11 +521,6 @@ export const profileDetailService: ProfileDetailService = {
     if (entity === "customer") {
       const customer = leads.find((item) => item.id === id && item.stage === "Won") ?? leads.find((item) => item.stage === "Won") ?? leads[0];
       return customer ? customerProfile(customer) : null;
-    }
-
-    if (entity === "lead") {
-      const lead = leads.find((item) => item.id === id) ?? leads[0];
-      return lead ? leadProfile(lead) : null;
     }
 
     if (entity === "invoice") {

@@ -40,26 +40,33 @@ const querySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).optional(),
   customerId: z.string().uuid().optional(),
   countryId: z.string().uuid().optional(),
-  assignedTo: z.string().optional(),
+  assignedTo: z.string().uuid().optional(),
   status: applicationStatusSchema.optional(),
   applicationStatus: applicationStatusSchema.optional(),
   search: z.string().optional(),
 });
 
-const bodySchema = z
+const applicationFieldsSchema = z
   .object({
     customer_id: z.string().uuid().optional(),
+    assigned_to: z.string().uuid().nullable().optional(),
     country_id: z.string().uuid().optional(),
     visa_type_id: z.string().uuid().optional(),
-    assigned_to: z.string().optional(),
+    travel_date: z.string().date().nullable().optional(),
     status: applicationStatusSchema.optional(),
     application_status: applicationStatusSchema.optional(),
     notes: z.string().optional(),
   })
-  .passthrough()
-  .refine((payload) => Object.keys(payload).length > 0, {
+  .strict();
+
+const nonEmptyApplicationBody = (schema) => schema.refine((payload) => Object.keys(payload).length > 0, {
     message: "At least one field must be provided.",
   });
+
+export const applicationBodySchema = nonEmptyApplicationBody(applicationFieldsSchema);
+export const applicationCreateBodySchema = nonEmptyApplicationBody(
+  applicationFieldsSchema.extend({ customer_id: z.string().uuid() }),
+);
 
 router.use(authMiddleware);
 
@@ -78,13 +85,13 @@ router.get(
 router.post(
   "/",
   permissionMiddleware("applications", "create"),
-  requestValidator({ body: bodySchema }),
+  requestValidator({ body: applicationCreateBodySchema }),
   createApplicationController,
 );
 router.put(
   "/:id",
   permissionMiddleware("applications", "edit"),
-  requestValidator({ params: paramsSchema, body: bodySchema }),
+  requestValidator({ params: paramsSchema, body: applicationBodySchema }),
   updateApplicationController,
 );
 router.delete(

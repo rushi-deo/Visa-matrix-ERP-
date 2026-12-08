@@ -1,16 +1,20 @@
 # Staging Database Readiness
 
-**Assessment date:** 2026-11-25
+**Assessment date:** 2026-11-30
 **Result:** FAIL — the local migration set is not safe to deploy to a blank staging project.
 
 ## Project identity and safety
 
 | Environment | Project name | Reference | Verification |
 |---|---|---|---|
-| Staging | Visa Matrix Staging | `rsvlxzespfidejaqisng` | Supplied by the user; not independently queried |
+| Staging | Visa Matrix Staging | `rsvlxzespfidejaqisng` | Owner reports verification; raw export not independently queried here |
 | Production | Visa Matrix ERP | `hnanyyimuvdfxyjjgwbd` | Supplied by the user and matches local `supabase/.temp/project-ref` |
 
-No Supabase CLI executable is installed or available on PATH. Staging is not the current local link: root CLI metadata identifies production. No remote project was queried or changed. No environment file values or credentials were read. Do not run Supabase commands from the repository root.
+The Supabase CLI is available. Two read-only `supabase migration list --remote=rsvlxzespfidejaqisng` attempts from the backend work directory (default and HTTPS DNS resolver) resolved the requested reference but failed before returning migration history with `DbConfigIpv6Error` (`IPv6 is not supported on your current network`). The CLI suggested an IPv4 pooler URL; no URL/password was supplied or requested. The remote migration ledger is therefore still unknown. No migration or database write command was run.
+
+The staging owner now reports verifying no `public` tables, no ERP business tables in other application schemas, no ERP migration-history table visible, and the presence of Supabase infrastructure tables. An earlier catalog summary reported **41 infrastructure-table records and zero tables in `public`**. The raw export is not present in the workspace, so the schema inventory has not been independently reviewed. These facts do not establish whether migrations were never attempted, failed, rolled back, or targeted elsewhere, and the authoritative Supabase CLI ledger remains unverified.
+
+No Supabase project was modified or production endpoint contacted. The root `supabase/.temp` directory is tracked and prior repository review records it as production-linked; do not use the repository root for staging CLI work.
 
 The root `supabase/.temp` directory is tracked and contains CLI-generated project metadata. Its pooler and linked-project files were not opened or copied. Keep this metadata out of deployment preparation and review repository secret hygiene separately.
 
@@ -34,7 +38,7 @@ The root `supabase/.temp` directory is tracked and contains CLI-generated projec
 
 ## Security and schema posture
 
-- Schema and foreign-key relationships listed in the migration files are local intended definitions only; actual staging tables, constraints, grants, policies, functions, and migration history remain unverified.
+- Schema and foreign-key relationships listed in the migration files are local intended definitions only; owner-reported absence of ERP relations does not verify effective staging constraints, grants, policies, functions, or migration history.
 - `visa-documents` is initially created or updated as public. A later draft makes it private and removes only four specifically named public policies; any other policies and the required authorized access path remain unverified.
 - The historical frontend migration set also creates a public `hr-documents` bucket and uses text identifiers for overlapping tables where backend migrations use UUIDs. Do not combine or replay it.
 - Two form migration files are intentional no-ops that describe legacy `form_schemas`; the canonical table is `form_configs`. The later backend draft creates `form_configs` but has not been validated against staging.

@@ -6,14 +6,20 @@ import { createInvoice } from "../../services/invoice.service.js";
 import { generateQuotation } from "../../services/quotation.service.js";
 import { eventPublisher } from "../../platform/events/index.js";
 import { getCustomerById } from "../customers/customer.repository.js";
-import { ForbiddenError } from "../../core/errors.js";
+import {
+  AuthenticationError,
+  ForbiddenError,
+  RequestValidationError,
+} from "../../core/errors.js";
 import {
   createApplication,
   deleteApplicationById,
   deleteApplication,
   getApplicationById,
+  getApplicationForPricing as getApplicationForPricingRecord,
   listApplications,
   updateApplication,
+  assertApplicationEmployee,
 } from "./application.repository.js";
 import {
   recordApplicationEvent,
@@ -35,17 +41,40 @@ const resolveApplicationStatus = (application) => {
   return application.status || application.application_status || APPLICATION_STATUSES.DRAFT;
 };
 
-export const getApplications = async (query = {}, authContext = {}) =>
-  listApplications(query, getTenantOrganizationScope(authContext));
+const requireApplicationContext = (authContext = {}) => {
+  if (typeof authContext.userId !== "string" || !authContext.userId.trim()) {
+    throw new AuthenticationError();
+  }
+  return {
+    userId: authContext.userId,
+    organizationId: getTenantOrganizationScope(authContext),
+  };
+};
+
+export const getApplications = async (query = {}, authContext = {}) => {
+  const { organizationId } = requireApplicationContext(authContext);
+  return listApplications(query, organizationId);
+};
 export const getApplication = async (id, authContext = {}) => {
+  const { organizationId } = requireApplicationContext(authContext);
   const application = await getApplicationById(
     id,
-    getTenantOrganizationScope(authContext),
+    organizationId,
   );
   return assertTenantAccess(application, authContext, "application");
 };
 
+export const getApplicationForPricing = async (id, authContext = {}) => {
+  const { organizationId } = requireApplicationContext(authContext);
+  const application = await getApplicationForPricingRecord(id, organizationId);
+  return assertTenantAccess(application, authContext, "application");
+};
+
 export const createApplicationRecord = async (payload, authContext = {}) => {
+  const { organizationId } = requireApplicationContext(authContext);
+  if (!payload.customer_id) {
+    throw new RequestValidationError("customer_id is required for every application.");
+  }
   const transaction = createRollbackTransaction();
   const nextPayload =
     payload.status || payload.application_status
@@ -56,13 +85,14 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
         };
   const tenantPayload = applyTenantToPayload(nextPayload, authContext);
 
+  if (tenantPayload.assigned_to) {
+    await assertApplicationEmployee(tenantPayload.assigned_to, organizationId);
+  }
+
   if (tenantPayload.customer_id) {
-    const customer = await getCustomerById(
-      tenantPayload.customer_id,
-      tenantPayload.organization_id,
-    );
+    const customer = await getCustomerById(tenantPayload.customer_id, organizationId);
     assertTenantAccess(customer, authContext, "customer");
-    if (customer.organization_id !== tenantPayload.organization_id) {
+    if (String(customer.organization_id) !== String(tenantPayload.organization_id)) {
       throw new ForbiddenError("Application customer belongs to another organization.");
     }
   }
@@ -71,6 +101,11 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
 
   try {
     application = await createApplication(tenantPayload);
+    transaction.addRollback("delete_application", () =>
+      deleteApplicationById(application.id, organizationId)
+    );
+    assertTenantAccess(application, authContext, "application");
+
     try {
       eventPublisher.publish({
         module: "applications",
@@ -91,10 +126,6 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
         error: eventError instanceof Error ? eventError.message : eventError,
       });
     }
-    transaction.addRollback("delete_application", () =>
-      deleteApplicationById(application.id)
-    );
-
     await recordApplicationStatusHistory({
       applicationId: application.id,
       fromStatus: null,
@@ -118,6 +149,7 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
       action: "create",
       entityType: "application",
       entityId: application.id,
+      organizationId: application.organization_id,
       after: application, 
     });
 
@@ -148,7 +180,7 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
 };
 
 export const updateApplicationRecord = async (id, payload, authContext = {}) => {
-  const organizationId = getTenantOrganizationScope(authContext);
+  const { organizationId } = requireApplicationContext(authContext);
   const currentApplication = await getApplicationById(id, organizationId);
   assertTenantAccess(currentApplication, authContext, "application");
   if (payload.customer_id && payload.customer_id !== currentApplication.customer_id) {
@@ -157,6 +189,9 @@ export const updateApplicationRecord = async (id, payload, authContext = {}) => 
     if (String(customer.organization_id) !== String(currentApplication.organization_id)) {
       throw new ForbiddenError("Application customer belongs to another organization.");
     }
+  }
+  if (payload.assigned_to !== undefined && payload.assigned_to !== null) {
+    await assertApplicationEmployee(payload.assigned_to, organizationId);
   }
   const previousStatus = resolveApplicationStatus(currentApplication);
   const requestedStatus = payload.status || payload.application_status;
@@ -219,6 +254,7 @@ export const updateApplicationRecord = async (id, payload, authContext = {}) => 
     action: "update",
     entityType: "application",
     entityId: id,
+    organizationId: currentApplication.organization_id,
     before: currentApplication,
     after: updatedApplication,
   });
@@ -227,7 +263,7 @@ export const updateApplicationRecord = async (id, payload, authContext = {}) => 
 };
 
 export const deleteApplicationRecord = async (id, authContext = {}) => {
-  const organizationId = getTenantOrganizationScope(authContext);
+  const { organizationId } = requireApplicationContext(authContext);
   const currentApplication = await getApplicationById(id, organizationId);
   assertTenantAccess(currentApplication, authContext, "application");
   return deleteApplication(id, organizationId);

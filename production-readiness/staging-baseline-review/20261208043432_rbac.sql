@@ -1,0 +1,9 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 2 of 8. Proposed version: 20261208043432.
+-- Scope: organization-scoped roles, global permissions, user_roles, and
+-- role_permissions. Dependencies: stage 1 organization/profile contract.
+-- Target IDs are UUID; public role APIs remain singular and user_roles is the
+-- authorization assignment source. See the plan for the required single-role
+-- uniqueness and code convergence. Direct employee permission enforcement
+-- and accepted legacy role aliases remain unresolved.
+-- Do not seed roles or grant broad/default privileges before approval.

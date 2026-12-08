@@ -1,0 +1,1292 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208154543
+Username: RUUSHI\Admin
+RunAs User: RUUSHI\Admin
+Configuration Name: 
+Machine: RUUSHI (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -noexit -command try { . "c:\Users\Admin\AppData\Local\Programs\Microsoft VS Code\fd90a6deb0\resources\app\out\vs\workbench\contrib\terminal\common\scripts\shellIntegration.ps1" } catch {}
+Process ID: 18336
+PSVersion: 5.1.26100.10068
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10068
+BuildVersion: 10.0.26100.10068
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is C:\Users\Admin\Visa Matrix ERP\production-readiness\MIGRATION_FINAL_RECONCILIATION_20261208-154543.txt
+
+=== 1. ACTIVE MIGRATION INVENTORY ===
+
+Version  File
+-------  ----
+20260306 20260306_admin_dashboard.sql
+20260310 20260310_auth_and_erp_repair.sql
+20260311 20260311_visa_matrix_erp_core.sql
+20260406 20260406_extend_invoices_for_visa_pricing.sql
+20260406 20260406_visa_fees_import_access.sql
+20260415 20260415_relational_pricing_lookup.sql
+20260422 20260422_form_configs.sql
+20260427 20260427_backend_standardization_audit_state.sql
+20260427 20260427_visa_type_requirements_select_policy.sq
+         l
+20260515 20260515_rbac_schema.sql
+20260518 20260518_create_profiles_table.sql
+20260518 20260518_enterprise_rbac_admin.sql
+20260522 20260522_enterprise_auth_system.sql
+20260523 20260523_enterprise_role_guest.sql
+20260524 20260524_employee_identity_hierarchy.sql
+20260527 20260527_accounts_module_permissions.sql
+20260609 20260609_reconcile_customers_schema.sql
+20260720 20260720_forms_module_upgrade.sql
+20260908 20260908_audit_contract.sql
+20260908 20260908_customer_organization_ownership.sql
+20261123 20261123_form_configs_and_nexus_permissions.sql
+20261123 20261123_private_document_storage.sql
+20261123 20261123_tenant_ownership_and_rls_repair.sql
+20261208 20261208_phase5_document_ownership_storage_secur
+         ity.sql
+
+
+
+=== 2. DUPLICATE MIGRATION VERSIONS ===
+
+VERSION: 20260406
+  20260406_extend_invoices_for_visa_pricing.sql
+  20260406_visa_fees_import_access.sql
+
+VERSION: 20260427
+  20260427_backend_standardization_audit_state.sql
+  20260427_visa_type_requirements_select_policy.sql
+
+VERSION: 20260518
+  20260518_create_profiles_table.sql
+  20260518_enterprise_rbac_admin.sql
+
+VERSION: 20260908
+  20260908_audit_contract.sql
+  20260908_customer_organization_ownership.sql
+
+VERSION: 20261123
+  20261123_form_configs_and_nexus_permissions.sql
+  20261123_private_document_storage.sql
+  20261123_tenant_ownership_and_rls_repair.sql
+
+=== 3. SEARCH TABLE DEFINITIONS ACROSS PROJECT SQL ===
+
+PATTERN: CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?(public\.)?["]?(quotations|employees|payments|audit_logs|invoices|documents|applications|customers|organizations|profiles|messages)["]?
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043431_identity_tenant_foundation.sql:36: CREATE TABLE public.organizations (
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043431_identity_tenant_foundation.sql:52: CREATE TABLE public.profiles (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:182: create table if not exists public.customers (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:310: create table if not exists public.applications (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:377: create table if not exists public.documents (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:410: create table if not exists public.payments (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:467: create table if not exists public.invoices (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:557: create table if not exists public.messages (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:608: create table if not exists public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:184: create table if not exists public.customers (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:217: create table if not exists public.applications (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:287: create table if not exists public.documents (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:325: create table if not exists public.payments (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:23: create table if not exists public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_create_profiles_table.sql:4: create table if not exists public.profiles (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:5: create table if not exists public.organizations (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:7: CREATE TABLE IF NOT EXISTS public.organizations (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:92: CREATE TABLE IF NOT EXISTS public.profiles (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:214: CREATE TABLE IF NOT EXISTS public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:182: create table if not exists public.customers (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:310: create table if not exists public.applications (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:377: create table if not exists public.documents (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:410: create table if not exists public.payments (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:467: create table if not exists public.invoices (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:557: create table if not exists public.messages (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:608: create table if not exists public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:184: create table if not exists public.customers (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:217: create table if not exists public.applications (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:287: create table if not exists public.documents (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:325: create table if not exists public.payments (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:23: create table if not exists public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_create_profiles_table.sql:4: create table if not exists public.profiles (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:5: create table if not exists public.organizations (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:7: CREATE TABLE IF NOT EXISTS public.organizations (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:92: CREATE TABLE IF NOT EXISTS public.profiles (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:214: CREATE TABLE IF NOT EXISTS public.audit_logs (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:1: create table if not exists public.organizations (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:62: create table if not exists public.invoices (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:13: create table if not exists public.employees (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:163: create table if not exists public.documents (
+
+PATTERN: ALTER\s+TABLE\s+(ONLY\s+)?(public\.)?["]?(quotations|employees|payments|audit_logs|invoices|documents|applications|customers|organizations|profiles|messages)["]?
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043431_identity_tenant_foundation.sql:129: ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043431_identity_tenant_foundation.sql:130: ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260306_admin_dashboard.sql:22: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:197: alter table public.customers add column if not exists user_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:198: alter table public.customers add column if not exists full_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:199: alter table public.customers add column if not exists first_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:200: alter table public.customers add column if not exists middle_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:201: alter table public.customers add column if not exists last_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:202: alter table public.customers add column if not exists email text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:203: alter table public.customers add column if not exists phone text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:204: alter table public.customers add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:205: alter table public.customers add column if not exists status text default 'active';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:206: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:207: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:212: 'alter table public.customers add constraint customers_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:216: 'alter table public.customers add constraint customers_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:327: alter table public.applications add column if not exists customer_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:328: alter table public.applications add column if not exists user_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:329: alter table public.applications add column if not exists profile_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:330: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:331: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:332: alter table public.applications add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:333: alter table public.applications add column if not exists status text default 'Submitted';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:334: alter table public.applications add column if not exists payment_status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:335: alter table public.applications add column if not exists reference_no text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:336: alter table public.applications add column if not exists travel_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:337: alter table public.applications add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:338: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:339: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:357: 'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:361: 'alter table public.applications add constraint applications_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:365: 'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:369: 'alter table public.applications add constraint applications_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:373: 'alter table public.applications add constraint applications_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:390: alter table public.documents add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:391: alter table public.documents add column if not exists file_url text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:392: alter table public.documents add column if not exists document_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:393: alter table public.documents add column if not exists document_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:394: alter table public.documents add column if not exists status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:395: alter table public.documents add column if not exists verified_by uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:396: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:397: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:398: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:402: 'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:406: 'alter table public.documents add constraint documents_verified_by_fk foreign key (verified_by) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:422: alter table public.payments add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:423: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:424: alter table public.payments add column if not exists currency text not null default 'INR';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:425: alter table public.payments add column if not exists payment_status text not null default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:426: alter table public.payments add column if not exists payment_method text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:427: alter table public.payments add column if not exists provider_ref text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:428: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:429: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:433: 'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:484: 'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:488: 'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:574: 'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:578: 'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:582: 'alter table public.messages add constraint messages_sender_fk foreign key (sender_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:586: 'alter table public.messages add constraint messages_recipient_fk foreign key (recipient_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:622: 'alter table public.audit_logs add constraint audit_logs_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:197: alter table public.customers add column if not exists full_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:198: alter table public.customers add column if not exists email text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:199: alter table public.customers add column if not exists phone text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:200: alter table public.customers add column if not exists passport_number text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:201: alter table public.customers add column if not exists nationality text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:202: alter table public.customers add column if not exists date_of_birth date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:203: alter table public.customers add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:204: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:205: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:231: alter table public.applications add column if not exists customer_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:232: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:233: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:234: alter table public.applications add column if not exists application_status text default 'draft';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:235: alter table public.applications add column if not exists submission_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:236: alter table public.applications add column if not exists embassy_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:237: alter table public.applications add column if not exists decision_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:238: alter table public.applications add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:239: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:240: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:265: 'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:270: 'alter table public.applications add constraint applications_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:275: 'alter table public.applications add constraint applications_visa_type_id_fkey_v2 foreign key (visa_type_id) references public.visa_types(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:280: $$alter table public.applications add constraint applications_status_check_v2 check (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:302: alter table public.documents add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:303: alter table public.documents add column if not exists document_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:304: alter table public.documents add column if not exists file_url text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:305: alter table public.documents add column if not exists verification_status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:306: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:307: alter table public.documents add column if not exists storage_path text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:308: alter table public.documents add column if not exists file_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:309: alter table public.documents add column if not exists mime_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:310: alter table public.documents add column if not exists size_bytes bigint;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:311: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:312: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:320: 'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:338: alter table public.payments add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:339: alter table public.payments add column if not exists invoice_number text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:340: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:341: alter table public.payments add column if not exists currency text not null default 'USD';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:342: alter table public.payments add column if not exists payment_status text not null default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:343: alter table public.payments add column if not exists payment_method text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:344: alter table public.payments add column if not exists paid_at timestamptz;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:345: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:346: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:370: 'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:375: $$alter table public.payments add constraint payments_status_check_v2 check (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:522: alter table public.customers disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:523: alter table public.applications disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:524: alter table public.documents disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:525: alter table public.payments disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:1: alter table public.invoices add column if not exists country text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:2: alter table public.invoices add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:3: alter table public.invoices add column if not exists govt_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:4: alter table public.invoices add column if not exists service_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:5: alter table public.invoices add column if not exists consultation_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:6: alter table public.invoices add column if not exists gst_percent numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260406_extend_invoices_for_visa_pricing.sql:7: alter table public.invoices add column if not exists gst_amount numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260415_relational_pricing_lookup.sql:109: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260415_relational_pricing_lookup.sql:110: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260415_relational_pricing_lookup.sql:111: alter table public.applications add column if not exists country_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260415_relational_pricing_lookup.sql:112: alter table public.applications add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:38: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:41: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:88: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:150: alter table public.audit_logs enable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:20: alter table public.profiles add column if not exists organization_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:21: alter table public.profiles add column if not exists is_active boolean not null default true;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:22: alter table public.profiles add column if not exists status text not null default 'active';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:26: 'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:428: ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:429: ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:435: ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260524_employee_identity_hierarchy.sql:24: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS employee_code TEXT;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260524_employee_identity_hierarchy.sql:25: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS designation TEXT;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260524_employee_identity_hierarchy.sql:26: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS joining_date DATE;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260524_employee_identity_hierarchy.sql:40: 'ALTER TABLE public.profiles ADD CONSTRAINT profiles_branch_fk
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:22: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:32: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:36: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:40: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:44: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:49: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:54: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:59: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:82: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:88: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:97: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:100: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:109: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:112: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:219: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_status_check;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:220: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_user_fk;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:221: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_country_fk;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:231: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS full_name;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:232: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS nationality;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:233: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS date_of_birth;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:234: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS notes;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:235: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS user_id;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:236: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS status;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:237: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS country_id;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_audit_contract.sql:5: ALTER TABLE public.audit_logs
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_audit_contract.sql:31: ALTER TABLE public.audit_logs
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:5: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:47: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:61: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:24: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS organization_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:25: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS uploaded_by uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:136: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:146: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:157: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:168: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:178: ALTER TABLE public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:186: ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260306_admin_dashboard.sql:22: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:197: alter table public.customers add column if not exists user_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:198: alter table public.customers add column if not exists full_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:199: alter table public.customers add column if not exists first_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:200: alter table public.customers add column if not exists middle_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:201: alter table public.customers add column if not exists last_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:202: alter table public.customers add column if not exists email text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:203: alter table public.customers add column if not exists phone text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:204: alter table public.customers add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:205: alter table public.customers add column if not exists status text default 'active';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:206: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:207: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:212: 'alter table public.customers add constraint customers_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:216: 'alter table public.customers add constraint customers_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:327: alter table public.applications add column if not exists customer_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:328: alter table public.applications add column if not exists user_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:329: alter table public.applications add column if not exists profile_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:330: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:331: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:332: alter table public.applications add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:333: alter table public.applications add column if not exists status text default 'Submitted';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:334: alter table public.applications add column if not exists payment_status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:335: alter table public.applications add column if not exists reference_no text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:336: alter table public.applications add column if not exists travel_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:337: alter table public.applications add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:338: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:339: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:357: 'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:361: 'alter table public.applications add constraint applications_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:365: 'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:369: 'alter table public.applications add constraint applications_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:373: 'alter table public.applications add constraint applications_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:390: alter table public.documents add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:391: alter table public.documents add column if not exists file_url text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:392: alter table public.documents add column if not exists document_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:393: alter table public.documents add column if not exists document_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:394: alter table public.documents add column if not exists status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:395: alter table public.documents add column if not exists verified_by uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:396: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:397: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:398: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:402: 'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:406: 'alter table public.documents add constraint documents_verified_by_fk foreign key (verified_by) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:422: alter table public.payments add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:423: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:424: alter table public.payments add column if not exists currency text not null default 'INR';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:425: alter table public.payments add column if not exists payment_status text not null default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:426: alter table public.payments add column if not exists payment_method text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:427: alter table public.payments add column if not exists provider_ref text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:428: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:429: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:433: 'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:484: 'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:488: 'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:574: 'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:578: 'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:582: 'alter table public.messages add constraint messages_sender_fk foreign key (sender_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:586: 'alter table public.messages add constraint messages_recipient_fk foreign key (recipient_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:622: 'alter table public.audit_logs add constraint audit_logs_user_fk foreign key (user_id) references public.users(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:197: alter table public.customers add column if not exists full_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:198: alter table public.customers add column if not exists email text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:199: alter table public.customers add column if not exists phone text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:200: alter table public.customers add column if not exists passport_number text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:201: alter table public.customers add column if not exists nationality text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:202: alter table public.customers add column if not exists date_of_birth date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:203: alter table public.customers add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:204: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:205: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:231: alter table public.applications add column if not exists customer_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:232: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:233: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:234: alter table public.applications add column if not exists application_status text default 'draft';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:235: alter table public.applications add column if not exists submission_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:236: alter table public.applications add column if not exists embassy_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:237: alter table public.applications add column if not exists decision_date date;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:238: alter table public.applications add column if not exists notes text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:239: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:240: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:265: 'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:270: 'alter table public.applications add constraint applications_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:275: 'alter table public.applications add constraint applications_visa_type_id_fkey_v2 foreign key (visa_type_id) references public.visa_types(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:280: $$alter table public.applications add constraint applications_status_check_v2 check (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:302: alter table public.documents add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:303: alter table public.documents add column if not exists document_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:304: alter table public.documents add column if not exists file_url text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:305: alter table public.documents add column if not exists verification_status text default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:306: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:307: alter table public.documents add column if not exists storage_path text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:308: alter table public.documents add column if not exists file_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:309: alter table public.documents add column if not exists mime_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:310: alter table public.documents add column if not exists size_bytes bigint;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:311: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:312: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:320: 'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:338: alter table public.payments add column if not exists application_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:339: alter table public.payments add column if not exists invoice_number text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:340: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:341: alter table public.payments add column if not exists currency text not null default 'USD';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:342: alter table public.payments add column if not exists payment_status text not null default 'pending';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:343: alter table public.payments add column if not exists payment_method text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:344: alter table public.payments add column if not exists paid_at timestamptz;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:345: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:346: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:370: 'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:375: $$alter table public.payments add constraint payments_status_check_v2 check (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:522: alter table public.customers disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:523: alter table public.applications disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:524: alter table public.documents disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:525: alter table public.payments disable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:1: alter table public.invoices add column if not exists country text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:2: alter table public.invoices add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:3: alter table public.invoices add column if not exists govt_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:4: alter table public.invoices add column if not exists service_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:5: alter table public.invoices add column if not exists consultation_fee numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:6: alter table public.invoices add column if not exists gst_percent numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260406_extend_invoices_for_visa_pricing.sql:7: alter table public.invoices add column if not exists gst_amount numeric(12, 2);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260415_relational_pricing_lookup.sql:109: alter table public.applications add column if not exists country_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260415_relational_pricing_lookup.sql:110: alter table public.applications add column if not exists visa_type_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260415_relational_pricing_lookup.sql:111: alter table public.applications add column if not exists country_name text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260415_relational_pricing_lookup.sql:112: alter table public.applications add column if not exists visa_type text;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:38: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:41: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:88: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:150: alter table public.audit_logs enable row level security;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:20: alter table public.profiles add column if not exists organization_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:21: alter table public.profiles add column if not exists is_active boolean not null default true;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:22: alter table public.profiles add column if not exists status text not null default 'active';
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:26: 'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:428: ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:429: ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:435: ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260524_employee_identity_hierarchy.sql:24: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS employee_code TEXT;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260524_employee_identity_hierarchy.sql:25: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS designation TEXT;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260524_employee_identity_hierarchy.sql:26: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS joining_date DATE;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260524_employee_identity_hierarchy.sql:40: 'ALTER TABLE public.profiles ADD CONSTRAINT profiles_branch_fk
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:22: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:32: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:36: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:40: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:44: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:49: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:54: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:59: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:82: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:88: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:97: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:100: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:109: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:112: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:219: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_status_check;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:220: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_user_fk;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:221: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_country_fk;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:231: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS full_name;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:232: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS nationality;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:233: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS date_of_birth;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:234: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS notes;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:235: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS user_id;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:236: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS status;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:237: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS country_id;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_audit_contract.sql:5: ALTER TABLE public.audit_logs
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_audit_contract.sql:31: ALTER TABLE public.audit_logs
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:5: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:47: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:61: ALTER TABLE public.customers
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:24: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS organization_id uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:25: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS uploaded_by uuid;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:136: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:146: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:157: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:168: ALTER TABLE public.documents
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:178: ALTER TABLE public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:186: ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:39: alter table public.audit_logs
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:58: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260330_applications_application_code.sql:1: alter table public.applications
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260330_applications_created_by_column.sql:1: alter table public.applications
+
+PATTERN: REFERENCES\s+(public\.)?["]?(quotations|employees|payments|audit_logs|invoices|documents|applications|customers|organizations|profiles|messages)["]?
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043431_identity_tenant_foundation.sql:75: FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT,
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043432_rbac.sql:48: FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT,
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043432_rbac.sql:86: REFERENCES public.profiles(id, organization_id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\production-readiness\staging-baseline-implementation-review\20261208043432_rbac.sql:91: FOREIGN KEY (assigned_by) REFERENCES public.profiles(id) ON DELETE SET NULL,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:280: 'alter table public.leads add constraint leads_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:357: 'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:365: 'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:402: 'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:433: 'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:484: 'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:488: 'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:527: 'alter table public.tasks add constraint tasks_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:574: 'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260310_auth_and_erp_repair.sql:578: 'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:265: 'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:320: 'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:370: 'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:403: 'alter table public.workflows add constraint workflows_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:491: 'alter table public.tasks add constraint tasks_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260311_visa_matrix_erp_core.sql:515: 'alter table public.notifications add constraint notifications_related_application_fkey_v2 foreign key (related_application) references public.applications(id) on update cascade on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:3: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260427_backend_standardization_audit_state.sql:14: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260515_rbac_schema.sql:91: 'alter table public.user_roles add constraint user_roles_user_fk foreign key (user_id) references public.profiles(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260518_enterprise_rbac_admin.sql:26: 'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:31: CONSTRAINT departments_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:50: CONSTRAINT roles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:70: CONSTRAINT permissions_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:122: CONSTRAINT profiles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:125: CONSTRAINT profiles_reporting_manager_fk FOREIGN KEY (reporting_manager_id) REFERENCES public.profiles(id) ON DELETE SET NULL,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:146: CONSTRAINT user_roles_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:162: CONSTRAINT employee_permissions_employee_fk FOREIGN KEY (employee_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:183: CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:205: CONSTRAINT login_history_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:229: CONSTRAINT audit_logs_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:230: CONSTRAINT audit_logs_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260522_enterprise_auth_system.sql:248: CONSTRAINT password_reset_tokens_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260524_employee_identity_hierarchy.sql:14: REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260609_reconcile_customers_schema.sql:103: REFERENCES public.profiles(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_audit_contract.sql:34: REFERENCES public.organizations(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:13: FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:17: -- an organization: customers.user_id references profiles.id.
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20260908_customer_organization_ownership.sql:50: REFERENCES public.organizations(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261123_tenant_ownership_and_rls_repair.sql:126: 'ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID',
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:138: FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:149: REFERENCES public.applications(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:160: REFERENCES public.profiles(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql:181: REFERENCES public.customers(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:280: 'alter table public.leads add constraint leads_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:357: 'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:365: 'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:402: 'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:433: 'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:484: 'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:488: 'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:527: 'alter table public.tasks add constraint tasks_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:574: 'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260310_auth_and_erp_repair.sql:578: 'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:265: 'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:320: 'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:370: 'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:403: 'alter table public.workflows add constraint workflows_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:491: 'alter table public.tasks add constraint tasks_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260311_visa_matrix_erp_core.sql:515: 'alter table public.notifications add constraint notifications_related_application_fkey_v2 foreign key (related_application) references public.applications(id) on update cascade on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:3: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260427_backend_standardization_audit_state.sql:14: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260515_rbac_schema.sql:91: 'alter table public.user_roles add constraint user_roles_user_fk foreign key (user_id) references public.profiles(id) on delete cascade'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260518_enterprise_rbac_admin.sql:26: 'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:31: CONSTRAINT departments_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:50: CONSTRAINT roles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:70: CONSTRAINT permissions_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:122: CONSTRAINT profiles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:125: CONSTRAINT profiles_reporting_manager_fk FOREIGN KEY (reporting_manager_id) REFERENCES public.profiles(id) ON DELETE SET NULL,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:146: CONSTRAINT user_roles_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:162: CONSTRAINT employee_permissions_employee_fk FOREIGN KEY (employee_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:183: CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:205: CONSTRAINT login_history_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:229: CONSTRAINT audit_logs_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:230: CONSTRAINT audit_logs_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260522_enterprise_auth_system.sql:248: CONSTRAINT password_reset_tokens_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260524_employee_identity_hierarchy.sql:14: REFERENCES public.organizations(id) ON DELETE CASCADE,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260609_reconcile_customers_schema.sql:103: REFERENCES public.profiles(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_audit_contract.sql:34: REFERENCES public.organizations(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:13: FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE CASCADE
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:17: -- an organization: customers.user_id references profiles.id.
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20260908_customer_organization_ownership.sql:50: REFERENCES public.organizations(id)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261123_tenant_ownership_and_rls_repair.sql:126: 'ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID',
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:138: FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:149: REFERENCES public.applications(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:160: REFERENCES public.profiles(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql:181: REFERENCES public.customers(id, organization_id) NOT VALID;
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:36: add column if not exists organization_id uuid references public.organizations(id),
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:40: add column if not exists organization_id uuid references public.organizations(id),
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:49: organization_id uuid references public.organizations(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:59: add column if not exists organization_id uuid references public.organizations(id),
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260318_rbac_multi_org.sql:65: organization_id uuid references public.organizations(id),
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:43: employee_id text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:62: employee_id text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:112: employee_id text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:123: from_employee text references public.employees(id) on delete set null,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:124: to_employee text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:134: from_employee text references public.employees(id) on delete set null,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:135: to_employee text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:154: employee_id text not null references public.employees(id) on delete cascade,
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\supabase\migrations\20260323_hr_core_module.sql:166: employee_id text not null references public.employees(id) on delete cascade,
+
+=== 4. DUPLICATE TABLE CREATION STATEMENTS ===
+
+TABLE: organizations
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043431_identity
+_tenant_foundation.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260518_enterpr
+ise_rbac_admin.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260518_enterprise_rbac_admin.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+
+
+
+TABLE: profiles
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043431_identity
+_tenant_foundation.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260518_create_
+profiles_table.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260518_create_profiles_table.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: roles
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043432_rbac.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260325_hr_enterpris
+e_service_layer.sql
+
+
+
+TABLE: permissions
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043432_rbac.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260515_rbac_sc
+hema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260515_rbac_schema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260325_hr_enterpris
+e_service_layer.sql
+
+
+
+TABLE: user_roles
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043432_rbac.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260515_rbac_sc
+hema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260515_rbac_schema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: role_permissions
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\production-readiness\stagi
+ng-baseline-implementation-review\20261208043432_rbac.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260515_rbac_sc
+hema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260515_rbac_schema.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260325_hr_enterpris
+e_service_layer.sql
+
+
+
+TABLE: admin_users
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260306_admin_d
+ashboard.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260306_admin_dashboard.sql
+
+
+
+TABLE: users
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+
+
+
+TABLE: countries
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260415_relatio
+nal_pricing_lookup.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260415_relational_pricing_lookup.
+sql
+
+
+
+TABLE: visa_types
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260415_relatio
+nal_pricing_lookup.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260415_relational_pricing_lookup.
+sql
+
+
+
+TABLE: customers
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+
+
+
+TABLE: leads
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+
+
+
+TABLE: visa_requirements
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+
+
+
+TABLE: applications
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+
+
+
+TABLE: documents
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260323_hr_core_modu
+le.sql
+
+
+
+TABLE: payments
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+
+
+
+TABLE: invoices
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+
+
+
+TABLE: workflows
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260323_hr_core_modu
+le.sql
+
+
+
+TABLE: tasks
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+
+
+
+TABLE: notifications
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260311_visa_ma
+trix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260311_visa_matrix_erp_core.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260318_rbac_multi_o
+rg.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260323_hr_core_modu
+le.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260325_hr_enterpris
+e_service_layer.sql
+
+
+
+TABLE: messages
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+
+
+
+TABLE: reports
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+
+
+
+TABLE: audit_logs
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260310_auth_an
+d_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260427_backend
+_standardization_audit_state.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260310_auth_and_erp_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260427_backend_standardization_au
+dit_state.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: application_status_history
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260427_backend
+_standardization_audit_state.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260427_backend_standardization_au
+dit_state.sql
+
+
+
+TABLE: application_events
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260427_backend
+_standardization_audit_state.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260427_backend_standardization_au
+dit_state.sql
+
+
+
+TABLE: departments
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-
+matrix-frontend\supabase\migrations\20260323_hr_core_modu
+le.sql
+
+
+
+TABLE: employee_permissions
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: sessions
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: login_history
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: password_reset_tokens
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260522_enterpr
+ise_auth_system.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260522_enterprise_auth_system.sql
+
+
+
+TABLE: branches
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260524_employe
+e_identity_hierarchy.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260524_employee_identity_hierarch
+y.sql
+
+
+
+TABLE: customer_ownership_quarantine
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20260908_custome
+r_organization_ownership.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20260908_customer_organization_owne
+rship.sql
+
+
+
+TABLE: form_configs
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20261123_form_co
+nfigs_and_nexus_permissions.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20261123_form_configs_and_nexus_per
+missions.sql
+
+
+
+TABLE: tenant_ownership_quarantine
+
+File
+----
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\migration_backup_before_reconciliation\20261123_tenant_
+ownership_and_rls_repair.sql
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backen
+d\supabase\migrations\20261123_tenant_ownership_and_rls_r
+epair.sql
+
+
+
+=== 5. PHASE 5 MIGRATION LOCATION ===
+
+FullName
+--------
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\bac...
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\bac...
+
+
+
+--- C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\migration_backup_before_reconciliation\20261208_phase5_document_ownership_storage_security.sql ---
+24: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS organization_id uuid;
+25: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS uploaded_by uuid;
+89: -- grant access to bucket objects. A complete catalog review is still needed
+108: UPDATE storage.buckets SET public = false WHERE id = 'visa-documents';
+113: DROP POLICY IF EXISTS visa_documents_public_select ON storage.objects;
+114: DROP POLICY IF EXISTS visa_documents_public_insert ON storage.objects;
+115: DROP POLICY IF EXISTS visa_documents_public_update ON storage.objects;
+116: DROP POLICY IF EXISTS visa_documents_public_delete ON storage.objects;
+120: ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+122: CREATE UNIQUE INDEX IF NOT EXISTS applications_id_organization_id_phase5_uidx
+124: CREATE UNIQUE INDEX IF NOT EXISTS customers_id_organization_id_phase5_uidx
+126: CREATE UNIQUE INDEX IF NOT EXISTS profiles_id_organization_id_phase5_uidx
+136: ALTER TABLE public.documents
+137: ADD CONSTRAINT documents_organization_id_phase5_fkey
+146: ALTER TABLE public.documents
+147: ADD CONSTRAINT documents_application_organization_phase5_fkey
+157: ALTER TABLE public.documents
+158: ADD CONSTRAINT documents_uploader_organization_phase5_fkey
+168: ALTER TABLE public.documents
+169: ADD CONSTRAINT documents_owner_required_phase5_check
+178: ALTER TABLE public.applications
+179: ADD CONSTRAINT applications_customer_organization_phase5_fkey
+186: ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+187: REVOKE ALL PRIVILEGES ON TABLE public.documents FROM PUBLIC, anon, authenticated;
+189: COMMIT;
+
+--- C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\migrations\20261208_phase5_document_ownership_storage_security.sql ---
+24: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS organization_id uuid;
+25: ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS uploaded_by uuid;
+89: -- grant access to bucket objects. A complete catalog review is still needed
+108: UPDATE storage.buckets SET public = false WHERE id = 'visa-documents';
+113: DROP POLICY IF EXISTS visa_documents_public_select ON storage.objects;
+114: DROP POLICY IF EXISTS visa_documents_public_insert ON storage.objects;
+115: DROP POLICY IF EXISTS visa_documents_public_update ON storage.objects;
+116: DROP POLICY IF EXISTS visa_documents_public_delete ON storage.objects;
+120: ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+122: CREATE UNIQUE INDEX IF NOT EXISTS applications_id_organization_id_phase5_uidx
+124: CREATE UNIQUE INDEX IF NOT EXISTS customers_id_organization_id_phase5_uidx
+126: CREATE UNIQUE INDEX IF NOT EXISTS profiles_id_organization_id_phase5_uidx
+136: ALTER TABLE public.documents
+137: ADD CONSTRAINT documents_organization_id_phase5_fkey
+146: ALTER TABLE public.documents
+147: ADD CONSTRAINT documents_application_organization_phase5_fkey
+157: ALTER TABLE public.documents
+158: ADD CONSTRAINT documents_uploader_organization_phase5_fkey
+168: ALTER TABLE public.documents
+169: ADD CONSTRAINT documents_owner_required_phase5_check
+178: ALTER TABLE public.applications
+179: ADD CONSTRAINT applications_customer_organization_phase5_fkey
+186: ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+187: REVOKE ALL PRIVILEGES ON TABLE public.documents FROM PUBLIC, anon, authenticated;
+189: COMMIT;
+
+=== 6. MIGRATION CONFIGURATION ===
+
+--- C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\supabase\config.jsonc ---
+"$schema": "https://supabase.com/schemas/config/v1.json",
+"project_id": "backend",
+"enabled": true,
+// Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
+// endpoints. `public` and `graphql_public` schemas are included by default.
+"schemas": ["public", "graphql_public"],
+// Extra schemas to add to the search_path of every request.
+"enabled": false,
+"enabled": false,
+"migrations": {
+// If disabled, migrations will be skipped during a db push or reset.
+"enabled": true,
+// Supports paths relative to supabase directory: "./schemas/*.sql", "./database".
+"seed": {
+// If enabled, seeds the database after migrations during a db reset.
+"enabled": true,
+// Specifies an ordered list of seed files to load during db reset.
+// Supports glob patterns relative to supabase directory: "./seeds/*.sql"
+"sql_paths": ["./seed.sql"]
+"enabled": false,
+//   "enabled": true
+"enabled": true,
+"enabled": true,
+"enabled": true,
+"enabled": true,
+"enabled": true
+//   "enabled": true
+"enabled": false,
+"enabled": true,
+"enabled": true,
+//   "enabled": false
+// Configure WebAuthn relying party settings (required when passkey is enabled).
+// Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
+// Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
+//   "enabled": true,
+"enabled": true,
+// If enabled, a user will be required to confirm any email change on both the old, and new email
+// If enabled, users need to confirm their email address before signing in.
+// If enabled, users will need to reauthenticate or have logged in recently to change their password.
+// If enabled, users will need to provide their current password to change their password, unless
+//   "enabled": true,
+//     "enabled": true,
+"enabled": false,
+// If enabled, users need to confirm their phone number before signing in.
+"enabled": false,
+//     "enabled": true,
+//     "enabled": true,
+"enroll_enabled": false,
+"verify_enabled": false
+"enroll_enabled": false,
+"verify_enabled": false,
+//   "enroll_enabled": true,
+//   "verify_enabled": true
+"enabled": false,
+// If enabled, the nonce check will be skipped. Required for local sign in with Google auth.
+// If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
+"enabled": false
+//   "enabled": true
+"enabled": false,
+// "project_id": "my-firebase-project",
+"enabled": false,
+"enabled": false,
+"enabled": false,
+"enabled": false,
+"enabled": true,
+"enabled": true,
+// Set enabled = false to fall back to the legacy migra engine.
+"enabled": true,
+// "declarative_schema_path": "./schemas",
+
+=== 7. COMPLETION ===
+READ-ONLY INSPECTION COMPLETE.
+No SQL executed. No database contacted. No migration files modified.
+Report: C:\Users\Admin\Visa Matrix ERP\production-readiness\MIGRATION_FINAL_RECONCILIATION_20261208-154543.txt
+**********************
+Windows PowerShell transcript end
+End time: 20261208154624
+**********************

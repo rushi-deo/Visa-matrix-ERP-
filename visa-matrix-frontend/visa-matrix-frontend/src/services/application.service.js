@@ -1,4 +1,3 @@
-import { supabase } from "../supabase";
 import { normalizeVisaType } from "../utils/visaType";
 import apiClient, { extractResponseData } from "./apiClient";
 
@@ -50,41 +49,16 @@ const compactPayload = (payload = {}) =>
     Object.entries(payload).filter(([, value]) => value !== undefined),
   );
 
-const mapApplicationToDbPayload = (application = {}) =>
+export const toApplicationApiPayload = (application = {}) =>
   compactPayload({
-    application_number:
-      application.applicationCode ??
-      application.application_number ??
-      application.application_code,
-    customer_name: application.customerName ?? application.customer_name,
-    passport_number: application.passportNumber ?? application.passport_number,
-    email: application.email,
-    phone: application.phone,
-    destination_country:
-      application.destinationCountry ?? application.destination_country,
-    visa_type: normalizeVisaType(application.visaType ?? application.visa_type),
+    customer_id: application.customerId ?? application.customer_id,
+    country_id: application.countryId ?? application.country_id,
+    visa_type_id: application.visaTypeId ?? application.visa_type_id,
     travel_date: application.travelDate ?? application.travel_date,
-    assigned_to:
-      application.assignedAgent || application.assigned_agent || null,
-    lead_source: application.leadSource ?? application.lead_source,
-    stage: application.stage,
     status: application.status,
-    submission_date: application.submissionDate ?? application.submission_date,
-    embassy_interview_date:
-      application.embassyInterviewDate ??
-      application.embassy_interview_date,
-    organization_id: application.organization_id,
-    created_by: application.created_by,
-    created_at: application.created_at,
+    application_status: application.applicationStatus ?? application.application_status,
+    notes: application.notes,
   });
-
-function getApplicationsTable() {
-  if (!supabase) {
-    throw new Error("Supabase client is not configured.");
-  }
-
-  return supabase.from("applications");
-}
 
 const unwrapApplicationsPayload = (payload) => {
   if (Array.isArray(payload)) {
@@ -135,70 +109,17 @@ export async function sendQuotation(payload) {
 }
 
 export async function createApplication(payload) {
-  if (!supabase) {
-    throw new Error("Supabase client is not configured.");
-  }
-
-
-  // ✅ SAFE payload (fix for RLS error)
-  const insertPayload = {
-    customer_name: payload.customerName || payload.customer_name || "",
-    passport_number: payload.passportNumber || payload.passport_number || "NA",
-    email: payload.email || "",
-    phone: payload.phone || "",
-    destination_country:
-      payload.destinationCountry || payload.destination_country || "",
-    visa_type: normalizeVisaType(payload.visaType || payload.visa_type) || "Tourist",
-    travel_date: payload.travelDate || payload.travel_date || null,
-    assigned_to:
-      payload.agentAssigned ||
-      payload.assigned_agent ||
-      payload.agent_assigned ||
-      payload.assigned_to ||
-      null,
-    lead_source: payload.leadSource || payload.lead_source || null,
-  };
-
-  console.log("FINAL INSERT PAYLOAD:", insertPayload);
-
-  const { data, error } = await supabase
-    .from("applications")
-    .insert([insertPayload])
-    .select()
-    .single();
-
-  if (error) {
-    console.error(
-      "Insert Error:",
-      error.message,
-      error.details,
-      error.hint,
-
-      insertPayload,
-
-      insertPayload
-    );
-    throw error;
-  }
-
-  console.log("Supabase application create response:", data);
-  return normalizeApplication(data);
+  const response = await apiClient.post(
+    "/applications",
+    toApplicationApiPayload(payload),
+  );
+  return normalizeApplication(extractResponseData(response) ?? {});
 }
 
 export async function updateApplication(applicationId, payload) {
-  const updatePayload = mapApplicationToDbPayload(payload);
-
-  const { data, error } = await getApplicationsTable()
-    .update(updatePayload)
-    .eq("id", applicationId)
-    .select()
-    .single();
-
-  if (error) {
-    console.error("Supabase application update error:", error);
-    throw error;
-  }
-
-  console.log("Supabase application update response:", data);
-  return normalizeApplication(data);
+  const response = await apiClient.put(
+    `/applications/${applicationId}`,
+    toApplicationApiPayload(payload),
+  );
+  return normalizeApplication(extractResponseData(response) ?? {});
 }

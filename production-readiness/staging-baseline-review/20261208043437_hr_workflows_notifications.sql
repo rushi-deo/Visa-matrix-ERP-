@@ -1,0 +1,7 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 7 of 8. Proposed version: 20261208043437.
+-- Scope: employee/department/branch relationships, tasks, workflows,
+-- workflow_steps, and notifications.
+-- Dependencies: approved organization/profile/RBAC contracts and any
+-- application ownership relationships.
+-- Resolve workflow_steps and notification recipient contracts before DDL.

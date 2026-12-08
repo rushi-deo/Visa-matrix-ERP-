@@ -1,0 +1,31 @@
+﻿Resolve the Identity and RBAC migration conflicts in the existing Visa Matrix ERP architecture.
+
+Inspect only these backend migrations:
+- 20260310_auth_and_erp_repair.sql
+- 20260515_rbac_schema.sql
+- 20260518_create_profiles_table.sql
+- 20260518_enterprise_rbac_admin.sql
+- 20260522_enterprise_auth_system.sql
+- 20260523_enterprise_role_guest.sql
+- 20260524_employee_identity_hierarchy.sql
+- 20260527_accounts_module_permissions.sql
+
+Requirements:
+1. Establish one canonical schema for organizations, profiles, roles, permissions, user_roles and role_permissions.
+2. Preserve profiles.id = auth.users.id.
+3. Use organization-scoped UUID role assignments and global UUID permissions.
+4. Keep user_roles as the sole authorization source.
+5. Remove conflicting direct employee permission assumptions.
+6. Preserve existing API/JWT contracts and current backend architecture.
+7. Identify foreign-key, uniqueness, dependency and seed-data conflicts.
+8. Produce a corrected migration sequence and exact proposed SQL changes.
+
+Restrictions:
+- Do not modify existing files.
+- Do not rename migrations.
+- Do not execute SQL or connect to Supabase.
+- Do not change Production or Staging.
+- Do not redesign unrelated modules.
+- Do not commit or push.
+
+Output the canonical schema, migration dependency order, identified conflicts and proposed corrections.

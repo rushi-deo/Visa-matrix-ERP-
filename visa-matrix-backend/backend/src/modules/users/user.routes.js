@@ -28,9 +28,7 @@ const updateUserSchema = z
     phone: z.string().min(6).max(30).optional(),
     avatar_url: z.string().url().optional(),
     timezone: z.string().min(2).max(50).optional(),
-    role: z
-      .enum(["admin", "agent", "case_manager", "accountant"])
-      .optional(),
+    role: z.string().min(1).max(80).optional(),
     status: z.string().min(2).max(50).optional(),
   })
   .passthrough()

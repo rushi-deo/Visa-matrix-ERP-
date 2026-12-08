@@ -8,6 +8,11 @@ import {
 } from "../../middleware/rbac.middleware.js";
 import { authenticateNexusService } from "../../middleware/nexusInternalAuth.js";
 import { requestValidator } from "../../middleware/requestValidator.js";
+import { authorizeLeadsView } from "../leads/lead.authorization.js";
+import {
+  nexusLeadGetBodySchema,
+  nexusLeadListBodySchema,
+} from "../leads/lead.validation.js";
 import {
   customerGetIntegrationController,
   customerListIntegrationController,
@@ -71,17 +76,6 @@ const documentListBodySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).optional(),
   search: z.string().max(200).optional(),
   applicationId: z.string().uuid().optional(),
-  status: z.string().max(80).optional(),
-}).strict();
-
-const leadGetBodySchema = z.object({
-  leadId: z.string().uuid(),
-}).strict();
-
-const leadListBodySchema = z.object({
-  page: z.coerce.number().int().positive().optional(),
-  limit: z.coerce.number().int().positive().max(100).optional(),
-  search: z.string().max(200).optional(),
   status: z.string().max(80).optional(),
 }).strict();
 
@@ -237,8 +231,8 @@ router.post(
   "/lead.get",
   authenticateNexusService,
   authenticateToken,
-  authorizePermissions("leads:view"),
-  requestValidator({ body: leadGetBodySchema }),
+  authorizeLeadsView,
+  requestValidator({ body: nexusLeadGetBodySchema }),
   leadGetIntegrationController,
 );
 
@@ -246,8 +240,8 @@ router.post(
   "/lead.list",
   authenticateNexusService,
   authenticateToken,
-  authorizePermissions("leads:view"),
-  requestValidator({ body: leadListBodySchema }),
+  authorizeLeadsView,
+  requestValidator({ body: nexusLeadListBodySchema }),
   leadListIntegrationController,
 );
 

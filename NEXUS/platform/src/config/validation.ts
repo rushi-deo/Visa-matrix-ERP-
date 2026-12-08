@@ -38,6 +38,9 @@ const validateErpConfiguration = (source: ConfigSource): void => {
       if (!['http:', 'https:'].includes(url.protocol)) {
         throw new Error('unsupported protocol');
       }
+      if (source.NODE_ENV === 'production' && url.protocol !== 'https:') {
+        throw new Error('production ERP connector must use HTTPS');
+      }
     } catch {
       throw new ConfigurationError('Invalid VISA_MATRIX_ERP_BASE_URL value', {
         code: 'CONFIG_INVALID_ERP_BASE_URL',

@@ -17,7 +17,7 @@ export const listQuotations = async (req, res) => {
   } catch (error) {
     console.error("Quotation List Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });
@@ -35,7 +35,7 @@ export const getQuotationById = async (req, res) => {
   } catch (error) {
     console.error("Quotation Detail Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });
@@ -54,7 +54,7 @@ export const createQuotation = async (req, res) => {
   } catch (error) {
     console.error("Quotation Create Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });
@@ -76,7 +76,7 @@ export const updateQuotation = async (req, res) => {
   } catch (error) {
     console.error("Update Quotation Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });
@@ -94,7 +94,7 @@ export const deleteQuotation = async (req, res) => {
   } catch (error) {
     console.error("Delete Quotation Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });
@@ -112,7 +112,7 @@ export const generateInvoice = async (req, res) => {
   } catch (error) {
     console.error("Generate Invoice Error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: error.message,
     });

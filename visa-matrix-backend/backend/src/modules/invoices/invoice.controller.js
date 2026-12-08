@@ -44,10 +44,11 @@ export const getInvoiceById = async (req, res) => {
 
 export const createInvoice = async (req, res) => {
   try {
-    const { customer_id, amount, status } = req.body;
+    const { application_id, customer_id, amount, status } = req.body;
 
     const invoice = await createInvoiceRecord({
       customer_id,
+      application_id,
       subtotal: amount,
       tax_amount: 0,
       total_amount: amount,

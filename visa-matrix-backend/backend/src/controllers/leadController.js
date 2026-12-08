@@ -10,11 +10,9 @@ class LeadController {
         data: leads,
       });
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
+      res.status(error?.statusCode === 503 ? 503 : 500).json({
         success: false,
-        message: error.message,
+        message: "Lead data access is unavailable.",
       });
     }
   }
@@ -28,11 +26,9 @@ class LeadController {
         data: lead,
       });
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
+      res.status(error?.statusCode === 503 ? 503 : 500).json({
         success: false,
-        message: error.message,
+        message: "Lead data access is unavailable.",
       });
     }
   }

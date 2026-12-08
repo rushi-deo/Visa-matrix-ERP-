@@ -31,7 +31,7 @@ const customerBodySchema = z
     passport_number: z.string().min(3).max(50).optional(),
     nationality: z.string().min(2).max(100).optional(),
   })
-  .passthrough()
+  .strict()
   .refine((payload) => Object.keys(payload).length > 0, {
     message: "At least one field must be provided.",
   });

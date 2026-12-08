@@ -39,6 +39,10 @@ test("every NEXUS route applies service auth, user auth, and a named permission 
     const middleware = layer.route.stack.map((entry) => entry.handle);
     assert.equal(middleware[0].name, "authenticateNexusService", `${layer.route.path} must require service auth first`);
     assert.equal(middleware[1].name, "authenticateToken", `${layer.route.path} must require bearer user auth`);
-    assert.match(middleware[2].toString(), /hasPermissionAccess/, `${layer.route.path} must enforce a permission`);
+    if (["/lead.get", "/lead.list"].includes(layer.route.path)) {
+      assert.equal(middleware[2].name, "authorizeLeadsView");
+    } else {
+      assert.match(middleware[2].toString(), /hasPermissionAccess/, `${layer.route.path} must enforce a permission`);
+    }
   }
 });

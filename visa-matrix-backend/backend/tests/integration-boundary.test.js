@@ -108,7 +108,7 @@ test("NEXUS service authentication is constant-time and service-only", () => {
   assert.equal("organization_id" in valid.req.internalService, false);
 });
 
-test("customer tenant context fails closed and preserves admin policy", () => {
+test("customer tenant context fails closed for every role without an organization", () => {
   assert.deepEqual(
     getCustomerTenantContext({ organization_id: "org-a", role: "Visa Officer" }),
     { organizationId: "org-a" },
@@ -117,12 +117,14 @@ test("customer tenant context fails closed and preserves admin policy", () => {
     () => getCustomerTenantContext({ role: "Visa Officer" }),
     /organization context is required/,
   );
-  assert.deepEqual(getCustomerTenantContext({ role: "Admin" }), {
-    organizationId: null,
-  });
-  assert.deepEqual(getCustomerTenantContext({ role: "Super Admin" }), {
-    organizationId: null,
-  });
+  assert.throws(
+    () => getCustomerTenantContext({ role: "Admin" }),
+    /organization context is required/,
+  );
+  assert.throws(
+    () => getCustomerTenantContext({ role: "Super Admin" }),
+    /organization context is required/,
+  );
 });
 
 test("customer payload ownership cannot be supplied by the client", () => {

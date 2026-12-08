@@ -22,43 +22,44 @@ import {
 
 const router = Router();
 
-const usersQuerySchema = z.object({
+export const usersQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
-  search: z.string().optional(),
-});
+  search: z.string().max(120).optional(),
+}).strict();
 
-const auditLogsQuerySchema = z.object({
+export const auditLogsQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
-  entityType: z.string().optional(),
-  action: z.string().optional(),
-});
+  entityType: z.string().max(80).optional(),
+  action: z.string().max(80).optional(),
+}).strict();
 
-const permissionAssignSchema = z.object({
+export const permissionAssignSchema = z.object({
   permissionId: z.string().uuid("Invalid permission ID"),
-});
+}).strict();
 
-const permissionReplaceSchema = z.object({
+export const permissionReplaceSchema = z.object({
   permissionIds: z.array(z.string().uuid("Invalid permission ID")).default([]),
-});
+}).strict();
 
 const roleUpdateSchema = z
   .object({
     name: z.string().min(2).max(80).optional(),
     description: z.string().max(300).nullable().optional(),
   })
+  .strict()
   .refine((payload) => Object.keys(payload).length > 0, {
     message: "At least one field must be provided.",
   });
 
-const userRoleUpdateSchema = z.object({
+export const userRoleUpdateSchema = z.object({
   roleId: z.string().uuid("Invalid role ID"),
-});
+}).strict();
 
-const userStatusUpdateSchema = z.object({
+export const userStatusUpdateSchema = z.object({
   isActive: z.boolean(),
-});
+}).strict();
 
 // Public endpoint - requires authentication only
 router.get("/auth/me", authenticateToken, getCurrentUserController);
@@ -77,7 +78,7 @@ router.put(
   "/users/:userId/role",
   authorizePermissions("users:edit", "settings:edit"),
   requestValidator({
-    params: z.object({ userId: z.string().uuid("Invalid user ID") }),
+    params: z.object({ userId: z.string().uuid("Invalid user ID") }).strict(),
     body: userRoleUpdateSchema,
   }),
   updateUserRoleController,
@@ -87,7 +88,7 @@ router.put(
   "/users/:userId/status",
   authorizePermissions("users:edit", "settings:edit"),
   requestValidator({
-    params: z.object({ userId: z.string().uuid("Invalid user ID") }),
+    params: z.object({ userId: z.string().uuid("Invalid user ID") }).strict(),
     body: userStatusUpdateSchema,
   }),
   updateUserStatusController,
@@ -108,33 +109,42 @@ router.get(
 
 // Role endpoints
 router.get("/roles", authorizePermissions("settings:view"), getAllRolesController);
-router.get("/roles/:id", authorizePermissions("settings:view"), getRoleByIdController);
+router.get(
+  "/roles/:id",
+  authorizePermissions("settings:view"),
+  requestValidator({ params: z.object({ id: z.string().uuid() }).strict() }),
+  getRoleByIdController,
+);
 router.put(
   "/roles/:id",
   authorizePermissions("settings:edit"),
-  requestValidator({ body: roleUpdateSchema }),
+  requestValidator({ params: z.object({ id: z.string().uuid() }).strict(), body: roleUpdateSchema }),
   updateRoleController,
 );
 router.get(
   "/roles/:id/permissions",
   authorizePermissions("settings:view"),
+  requestValidator({ params: z.object({ id: z.string().uuid() }).strict() }),
   getRolePermissionsController,
 );
 router.put(
   "/roles/:id/permissions",
   authorizePermissions("settings:edit"),
-  requestValidator({ body: permissionReplaceSchema }),
+  requestValidator({ params: z.object({ id: z.string().uuid() }).strict(), body: permissionReplaceSchema }),
   updateRolePermissionsController,
 );
 router.post(
   "/roles/:id/permissions",
   authorizePermissions("settings:edit"),
-  requestValidator({ body: permissionAssignSchema }),
+  requestValidator({ params: z.object({ id: z.string().uuid() }).strict(), body: permissionAssignSchema }),
   assignPermissionController,
 );
 router.delete(
   "/roles/:id/permissions/:permissionId",
   authorizePermissions("settings:edit"),
+  requestValidator({
+    params: z.object({ id: z.string().uuid(), permissionId: z.string().uuid() }).strict(),
+  }),
   removePermissionController,
 );
 

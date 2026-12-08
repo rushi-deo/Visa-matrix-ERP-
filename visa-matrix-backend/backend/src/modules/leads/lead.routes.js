@@ -1,6 +1,18 @@
 import { Router } from "express";
+import { requestValidator } from "../../middleware/requestValidator.js";
 import { authenticateUser } from "../../middleware/auth.js";
-import { authorizeRoles } from "../../middleware/rbac.middleware.js";
+import {
+  authorizeLeadsCreate,
+  authorizeLeadsEdit,
+  authorizeLeadsView,
+} from "./lead.authorization.js";
+import {
+  leadCreateBodySchema,
+  leadConvertBodySchema,
+  leadIdParamsSchema,
+  leadListQuerySchema,
+  leadUpdateBodySchema,
+} from "./lead.validation.js";
 
 import {
   listLeadsController,
@@ -8,20 +20,48 @@ import {
   createLeadController,
   updateLeadController,
   deleteLeadController,
+  convertLeadController,
 } from "./lead.controller.js";
 
 const router = Router();
 
 router.use(authenticateUser);
 
-router.use(
-  authorizeRoles("Super Admin", "Admin", "Visa Officer"),
+router.get(
+  "/",
+  authorizeLeadsView,
+  requestValidator({ query: leadListQuerySchema }),
+  listLeadsController,
 );
-
-router.get("/", listLeadsController);
-router.get("/:id", getLeadController);
-router.post("/", createLeadController);
-router.put("/:id", updateLeadController);
-router.delete("/:id", deleteLeadController);
+router.get(
+  "/:id",
+  authorizeLeadsView,
+  requestValidator({ params: leadIdParamsSchema }),
+  getLeadController,
+);
+router.post(
+  "/",
+  authorizeLeadsCreate,
+  requestValidator({ body: leadCreateBodySchema }),
+  createLeadController,
+);
+router.post(
+  "/:id/convert",
+  authorizeLeadsEdit,
+  requestValidator({ params: leadIdParamsSchema, body: leadConvertBodySchema }),
+  convertLeadController,
+);
+router.put(
+  "/:id",
+  authorizeLeadsEdit,
+  requestValidator({ params: leadIdParamsSchema, body: leadUpdateBodySchema }),
+  updateLeadController,
+);
+router.delete(
+  "/:id",
+  authorizeLeadsEdit,
+  requestValidator({ params: leadIdParamsSchema }),
+  deleteLeadController,
+);
 
 export default router;

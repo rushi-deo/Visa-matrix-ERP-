@@ -5,6 +5,12 @@
 **Staging project:** `rsvlxzespfidejaqisng` (user-supplied; not independently verified)
 **Production project:** `hnanyyimuvdfxyjjgwbd`
 
+## 2026-11-30 evidence addendum
+
+The staging owner now reports verifying no tables in `public`, no ERP business tables in other application schemas, no ERP migration-history table visible, and Supabase infrastructure tables present for `rsvlxzespfidejaqisng`. An earlier catalog summary had **41 infrastructure-table records and zero public-schema tables**. The raw export is not in the repository and was not independently inspected. Two earlier read-only CLI migration-list requests explicitly targeted the staging reference from the backend work directory (default and HTTPS DNS resolver), but both failed before returning history (`DbConfigIpv6Error`: IPv6 is unsupported on the current network). No pooler URL/password was supplied. The authoritative Supabase applied/failed/pending migration state remains unknown.
+
+Therefore the absence of public tables cannot yet be attributed to unapplied migrations, a failed/rolled-back migration, a different target, or a schema mismatch. The current migration source has plausible clean-install blockers, including the first migration altering `applications` before its local creation; these are not evidence of what occurred remotely. No executable bootstrap DDL is justified until the authoritative ledger and raw schema export are reviewed.
+
 ## 1. Scope and safety
 
 Reviewed the four staging-preparation documents and all 30 local SQL files: 23 backend candidates and 7 frontend historical migrations. The frontend migration README identifies the frontend files as historical and not the canonical deployment source.

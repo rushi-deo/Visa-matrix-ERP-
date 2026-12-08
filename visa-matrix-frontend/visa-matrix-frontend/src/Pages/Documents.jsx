@@ -49,7 +49,6 @@ export default function Documents() {
           fetchApplications(),
           fetchDocuments(),
         ]);
-        console.log("Documents page data:", nextApplications, nextDocuments);
 
         if (!isMounted) {
           return;
@@ -76,8 +75,6 @@ export default function Documents() {
         }));
         setUploadError("");
       } catch (error) {
-        console.error("Failed to load documents page data:", error);
-
         if (isMounted) {
           setApplications([]);
           setDocuments([]);

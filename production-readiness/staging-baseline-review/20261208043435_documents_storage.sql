@@ -1,0 +1,7 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 5 of 8. Proposed version: 20261208043435.
+-- Scope: document metadata and private visa-document Storage access.
+-- Dependencies: approved customer/application owner chain from stages 1 and 4.
+-- Confirm metadata fields and object-key derivation first. Bucket access must
+-- remain private and be authorized through the owned metadata/parent row.
+-- No public bucket or public storage.objects policy is permitted.

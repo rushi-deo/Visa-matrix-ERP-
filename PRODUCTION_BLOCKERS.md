@@ -1,34 +1,31 @@
 # Production Blockers
 
-**Release state: BLOCKED**
+**Release state: BLOCKED — do not deploy or apply database changes.**
+**Assessment date:** 2026-11-30
 
 ## Critical blockers
 
-1. **RLS/grants and tenant boundaries:** No staging catalog output proves the actual table ownership model, current grants/policies, or cross-organization isolation. The supplied audit reports RLS disabled on 48/68 tables and unrestricted policies.
-2. **Document privacy:** The supplied audit reports the `visa-documents` bucket is public and no object policies were returned. No staging negative access test has been run.
+1. **Effective database security is unknown.** Historical SQL disables RLS and grants broad anonymous/authenticated DML. No current staging/production grants or policies were queried.
+2. **Document privacy is unknown.** Historical SQL creates a public `visa-documents` bucket and unrestricted storage policies. The local private-storage draft is unapplied.
+3. **Tenant isolation is unproven.** Several tables lack verified owner relationships. No cross-organization staging matrix has run.
+4. **Migration chain is not deployable as-is.** There are 23 backend and 7 frontend migrations, five duplicate backend version prefixes, prerequisite/order conflicts, and overlapping incompatible table definitions.
+5. **Staging history has not been recovered.** User reports 41 infrastructure-table records and zero public tables, but the raw export is not in the workspace. An explicit read-only migration-list attempt failed before returning rows because IPv6 is unsupported on the current network.
 
-## High-priority release blockers
+## High-priority blockers
 
-4. **Auth schema validation:** Local migrations and the backend access-profile query have schema differences. The new fail-closed behavior must be tested against the actual staging profile/role schema before deployment.
-5. **Business workflows:** No end-to-end CRM, visa application/forms, document, payment, HR, or NEXUS workflow suite ran against synthetic staging data.
-6. **Backup restore:** No database/storage restore test is recorded.
-7. **Deployment validation:** No production provider/URLs were identified. Backend/frontend deploy configuration and health/rollback tests are absent. NEXUS production container behavior is unverified.
-8. **NEXUS production image:** Node 24.11.1 local checks and dependency audits now pass, but production-container startup and health behavior have not been verified.
+6. **Authentication schema/assignment contract is unresolved.** Local auth lookup failures now fail closed, but profiles and user-role assignment differ across migrations. The remaining no-assignment profile-role fallback needs a confirmed replacement.
+7. **ERP acceptance is incomplete.** CRM, applications, forms, payments, invoices, quotations, HR, notifications, audit, and NEXUS have not passed full synthetic staging workflows.
+8. **Operations are unverified.** No database/storage restore, monitoring, deployment, or rollback exercise is recorded.
 
-## Required next actions
+## Required next action
 
-1. Execute `STAGING_VALIDATION.sql` against a staging-only `STAGING_DATABASE_URL`; do not share credentials or query output containing customer data.
-2. Review the catalog results with the database owner; map ownership from existing foreign keys and data; reconcile the migration history.
-3. Produce a reviewed, additive staging migration with preconditions, validation, rollback, and impact analysis; obtain explicit staging approval before execution.
-4. Test bucket privacy, signed URL authorization, and upload restrictions with synthetic files and org A/B users.
-5. Run the existing NEXUS CI workflow and verify production-container startup/health; only local Node 24 validation has been run.
-6. Run synthetic ERP E2E workflows and a backup restore in staging.
-7. Validate health checks, monitoring, deployment, and rollback for the actual host before any production release.
+Have the database owner retrieve the migration ledger and raw catalog export from an IPv4-capable approved environment, confirming the target is exactly `rsvlxzespfidejaqisng`. Reconcile actual columns, FK types, row ownership counts, grants, RLS policies, functions, and storage policies. Do not share a pooler URL or credentials in chat. Prepare and review local forward-only migration candidates only after that evidence; request separate explicit approval before any staging write.
 
-## Completed local NEXUS dependency remediation
+## Current local checks
 
-- Baseline full audit: 1 critical, 25 high, 36 moderate, and 5 low; final full and production audits both report zero.
-- Node 24.11.1 / pnpm 11.17.0: frozen install, lint, typecheck, 60 test files / 199 tests, and build all pass.
-- This closes the dependency-audit and local target-runtime blockers only. It does not validate deployment, connector authorization, database access, or tenant isolation.
+- Backend (Node 24.11.1): 37 tests passed; lint and syntax build-check passed.
+- Frontend (Node 24.11.1): 10 tests, lint, typecheck, and build passed; Vite reports a large-chunk advisory.
+- NEXUS (Node 24.11.1): 200 tests, lint, typecheck, and build passed. pnpm 11.18.0 ran although the manifest specifies 11.17.0.
+- Migration static scan: 69 source findings (59 backend, 10 historical frontend); findings are not live-schema results.
 
-No production database changes or deployments were performed.
+No database write, migration, deployment, commit, or push was performed.

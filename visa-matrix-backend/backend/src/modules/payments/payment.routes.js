@@ -24,16 +24,15 @@ const querySchema = z.object({
   search: z.string().optional(),
 });
 
-const bodySchema = z
+export const paymentCreateBodySchema = z
   .object({
-    application_id: z.string().uuid(),
-    invoice_number: z.string().optional(),
+    invoice_id: z.string().uuid(),
     amount: z.coerce.number().positive(),
     currency: z.string().min(3).max(10),
     payment_status: z.enum(["pending", "paid", "failed"]).optional(),
     payment_method: z.string().optional(),
   })
-  .passthrough();
+  .strict();
 
 router.use(authMiddleware);
 
@@ -52,7 +51,7 @@ router.get(
 router.post(
   "/",
   permissionMiddleware("payments", "create"),
-  requestValidator({ body: bodySchema }),
+  requestValidator({ body: paymentCreateBodySchema }),
   createPaymentController
 );
 

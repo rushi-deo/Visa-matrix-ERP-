@@ -1,0 +1,473 @@
+VISA MATRIX - MIGRATION SECURITY REVIEW
+
+Generated: 2026-11-30T11:34:08
+
+========== 20260306_admin_dashboard.sql ==========
+Line 3: create table if not exists public.admin_users (
+Line 20: alter table public.admin_users enable row level security;
+Line 22: alter table public.applications
+
+========== 20260310_auth_and_erp_repair.sql ==========
+Line 3: create or replace function public.set_updated_at()
+Line 13: create or replace function public.ensure_updated_at_trigger(trigger_name text, table_name regclass)
+Line 33: create or replace function public.add_constraint_if_absent(constraint_name text, ddl text)
+Line 48: create table if not exists public.roles (
+Line 70: create table if not exists public.users (
+Line 80: alter table public.users add column if not exists full_name text;
+Line 81: alter table public.users add column if not exists email text;
+Line 82: alter table public.users add column if not exists password text;
+Line 83: alter table public.users add column if not exists role text default 'customer';
+Line 84: alter table public.users add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 85: alter table public.users add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 90: 'alter table public.users add constraint users_role_fk foreign key (role) references public.roles(name) on update cascade'
+Line 138: create table if not exists public.countries (
+Line 148: alter table public.countries add column if not exists name text;
+Line 149: alter table public.countries add column if not exists code text;
+Line 150: alter table public.countries add column if not exists iso2 text;
+Line 151: alter table public.countries add column if not exists region text;
+Line 152: alter table public.countries add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 153: alter table public.countries add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 156: create table if not exists public.visa_types (
+Line 168: alter table public.visa_types add column if not exists country_id uuid;
+Line 169: alter table public.visa_types add column if not exists name text;
+Line 170: alter table public.visa_types add column if not exists code text;
+Line 171: alter table public.visa_types add column if not exists description text;
+Line 172: alter table public.visa_types add column if not exists processing_days integer;
+Line 173: alter table public.visa_types add column if not exists fee numeric(12, 2);
+Line 174: alter table public.visa_types add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 175: alter table public.visa_types add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 178: 'alter table public.visa_types add constraint visa_types_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+Line 182: create table if not exists public.customers (
+Line 197: alter table public.customers add column if not exists user_id uuid;
+Line 198: alter table public.customers add column if not exists full_name text;
+Line 199: alter table public.customers add column if not exists first_name text;
+Line 200: alter table public.customers add column if not exists middle_name text;
+Line 201: alter table public.customers add column if not exists last_name text;
+Line 202: alter table public.customers add column if not exists email text;
+Line 203: alter table public.customers add column if not exists phone text;
+Line 204: alter table public.customers add column if not exists country_id uuid;
+Line 205: alter table public.customers add column if not exists status text default 'active';
+Line 206: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 207: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 212: 'alter table public.customers add constraint customers_user_fk foreign key (user_id) references public.users(id) on delete set null'
+Line 216: 'alter table public.customers add constraint customers_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+Line 264: create table if not exists public.leads (
+Line 280: 'alter table public.leads add constraint leads_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+Line 284: 'alter table public.leads add constraint leads_owner_fk foreign key (owner_id) references public.users(id) on delete set null'
+Line 288: create table if not exists public.visa_requirements (
+Line 302: 'alter table public.visa_requirements add constraint visa_requirements_country_fk foreign key (country_id) references public.countries(id) on delete cascade'
+Line 306: 'alter table public.visa_requirements add constraint visa_requirements_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete cascade'
+Line 310: create table if not exists public.applications (
+Line 327: alter table public.applications add column if not exists customer_id uuid;
+Line 328: alter table public.applications add column if not exists user_id uuid;
+Line 329: alter table public.applications add column if not exists profile_id uuid;
+Line 330: alter table public.applications add column if not exists country_id uuid;
+Line 331: alter table public.applications add column if not exists visa_type_id uuid;
+Line 332: alter table public.applications add column if not exists visa_type text;
+Line 333: alter table public.applications add column if not exists status text default 'Submitted';
+Line 334: alter table public.applications add column if not exists payment_status text default 'pending';
+Line 335: alter table public.applications add column if not exists reference_no text;
+Line 336: alter table public.applications add column if not exists travel_date date;
+Line 337: alter table public.applications add column if not exists notes text;
+Line 338: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 339: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 357: 'alter table public.applications add constraint applications_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+Line 361: 'alter table public.applications add constraint applications_user_fk foreign key (user_id) references public.users(id) on delete set null'
+Line 365: 'alter table public.applications add constraint applications_profile_fk foreign key (profile_id) references public.customers(id) on delete set null'
+Line 369: 'alter table public.applications add constraint applications_country_fk foreign key (country_id) references public.countries(id) on delete set null'
+Line 373: 'alter table public.applications add constraint applications_visa_type_fk foreign key (visa_type_id) references public.visa_types(id) on delete set null'
+Line 377: create table if not exists public.documents (
+Line 390: alter table public.documents add column if not exists application_id uuid;
+Line 391: alter table public.documents add column if not exists file_url text;
+Line 392: alter table public.documents add column if not exists document_type text;
+Line 393: alter table public.documents add column if not exists document_name text;
+Line 394: alter table public.documents add column if not exists status text default 'pending';
+Line 395: alter table public.documents add column if not exists verified_by uuid;
+Line 396: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+Line 397: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 398: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 402: 'alter table public.documents add constraint documents_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+Line 406: 'alter table public.documents add constraint documents_verified_by_fk foreign key (verified_by) references public.users(id) on delete set null'
+Line 410: create table if not exists public.payments (
+Line 422: alter table public.payments add column if not exists application_id uuid;
+Line 423: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+Line 424: alter table public.payments add column if not exists currency text not null default 'INR';
+Line 425: alter table public.payments add column if not exists payment_status text not null default 'pending';
+Line 426: alter table public.payments add column if not exists payment_method text;
+Line 427: alter table public.payments add column if not exists provider_ref text;
+Line 428: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 429: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 433: 'alter table public.payments add constraint payments_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+Line 467: create table if not exists public.invoices (
+Line 484: 'alter table public.invoices add constraint invoices_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+Line 488: 'alter table public.invoices add constraint invoices_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+Line 492: create table if not exists public.workflows (
+Line 506: 'alter table public.workflows add constraint workflows_created_by_fk foreign key (created_by) references public.users(id) on delete set null'
+Line 510: create table if not exists public.tasks (
+Line 527: 'alter table public.tasks add constraint tasks_application_fk foreign key (application_id) references public.applications(id) on delete cascade'
+Line 531: 'alter table public.tasks add constraint tasks_workflow_fk foreign key (workflow_id) references public.workflows(id) on delete set null'
+Line 535: 'alter table public.tasks add constraint tasks_assigned_to_fk foreign key (assigned_to) references public.users(id) on delete set null'
+Line 539: create table if not exists public.notifications (
+Line 553: 'alter table public.notifications add constraint notifications_user_fk foreign key (user_id) references public.users(id) on delete cascade'
+Line 557: create table if not exists public.messages (
+Line 574: 'alter table public.messages add constraint messages_application_fk foreign key (application_id) references public.applications(id) on delete set null'
+Line 578: 'alter table public.messages add constraint messages_customer_fk foreign key (customer_id) references public.customers(id) on delete set null'
+Line 582: 'alter table public.messages add constraint messages_sender_fk foreign key (sender_id) references public.users(id) on delete set null'
+Line 586: 'alter table public.messages add constraint messages_recipient_fk foreign key (recipient_id) references public.users(id) on delete set null'
+Line 590: create table if not exists public.reports (
+Line 604: 'alter table public.reports add constraint reports_generated_by_fk foreign key (generated_by) references public.users(id) on delete set null'
+Line 608: create table if not exists public.audit_logs (
+Line 622: 'alter table public.audit_logs add constraint audit_logs_user_fk foreign key (user_id) references public.users(id) on delete set null'
+
+========== 20260311_visa_matrix_erp_core.sql ==========
+Line 3: create or replace function public.set_updated_at()
+Line 13: create or replace function public.ensure_updated_at_trigger(trigger_name text, table_name regclass)
+Line 33: create or replace function public.add_constraint_if_absent(constraint_name text, ddl text)
+Line 48: create table if not exists public.countries (
+Line 60: alter table public.countries add column if not exists country_name text;
+Line 61: alter table public.countries add column if not exists country_code text;
+Line 62: alter table public.countries add column if not exists visa_required boolean default true;
+Line 63: alter table public.countries add column if not exists processing_time text;
+Line 64: alter table public.countries add column if not exists embassy_contact text;
+Line 65: alter table public.countries add column if not exists notes text;
+Line 66: alter table public.countries add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 67: alter table public.countries add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 101: create table if not exists public.visa_types (
+Line 113: alter table public.visa_types add column if not exists country_id uuid;
+Line 114: alter table public.visa_types add column if not exists visa_name text;
+Line 115: alter table public.visa_types add column if not exists visa_category text;
+Line 116: alter table public.visa_types add column if not exists processing_time text;
+Line 117: alter table public.visa_types add column if not exists visa_fee numeric(12, 2);
+Line 118: alter table public.visa_types add column if not exists requirements text;
+Line 119: alter table public.visa_types add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 120: alter table public.visa_types add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 179: 'alter table public.visa_types add constraint visa_types_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+Line 184: create table if not exists public.customers (
+Line 197: alter table public.customers add column if not exists full_name text;
+Line 198: alter table public.customers add column if not exists email text;
+Line 199: alter table public.customers add column if not exists phone text;
+Line 200: alter table public.customers add column if not exists passport_number text;
+Line 201: alter table public.customers add column if not exists nationality text;
+Line 202: alter table public.customers add column if not exists date_of_birth date;
+Line 203: alter table public.customers add column if not exists notes text;
+Line 204: alter table public.customers add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 205: alter table public.customers add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 217: create table if not exists public.applications (
+Line 231: alter table public.applications add column if not exists customer_id uuid;
+Line 232: alter table public.applications add column if not exists country_id uuid;
+Line 233: alter table public.applications add column if not exists visa_type_id uuid;
+Line 234: alter table public.applications add column if not exists application_status text default 'draft';
+Line 235: alter table public.applications add column if not exists submission_date date;
+Line 236: alter table public.applications add column if not exists embassy_date date;
+Line 237: alter table public.applications add column if not exists decision_date date;
+Line 238: alter table public.applications add column if not exists notes text;
+Line 239: alter table public.applications add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 240: alter table public.applications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 265: 'alter table public.applications add constraint applications_customer_id_fkey_v2 foreign key (customer_id) references public.customers(id) on update cascade on delete restrict'
+Line 270: 'alter table public.applications add constraint applications_country_id_fkey_v2 foreign key (country_id) references public.countries(id) on update cascade on delete restrict'
+Line 275: 'alter table public.applications add constraint applications_visa_type_id_fkey_v2 foreign key (visa_type_id) references public.visa_types(id) on update cascade on delete restrict'
+Line 280: $$alter table public.applications add constraint applications_status_check_v2 check (
+Line 287: create table if not exists public.documents (
+Line 302: alter table public.documents add column if not exists application_id uuid;
+Line 303: alter table public.documents add column if not exists document_type text;
+Line 304: alter table public.documents add column if not exists file_url text;
+Line 305: alter table public.documents add column if not exists verification_status text default 'pending';
+Line 306: alter table public.documents add column if not exists uploaded_at timestamptz not null default timezone('utc', now());
+Line 307: alter table public.documents add column if not exists storage_path text;
+Line 308: alter table public.documents add column if not exists file_name text;
+Line 309: alter table public.documents add column if not exists mime_type text;
+Line 310: alter table public.documents add column if not exists size_bytes bigint;
+Line 311: alter table public.documents add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 312: alter table public.documents add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 320: 'alter table public.documents add constraint documents_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+Line 325: create table if not exists public.payments (
+Line 338: alter table public.payments add column if not exists application_id uuid;
+Line 339: alter table public.payments add column if not exists invoice_number text;
+Line 340: alter table public.payments add column if not exists amount numeric(12, 2) not null default 0;
+Line 341: alter table public.payments add column if not exists currency text not null default 'USD';
+Line 342: alter table public.payments add column if not exists payment_status text not null default 'pending';
+Line 343: alter table public.payments add column if not exists payment_method text;
+Line 344: alter table public.payments add column if not exists paid_at timestamptz;
+Line 345: alter table public.payments add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 346: alter table public.payments add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 370: 'alter table public.payments add constraint payments_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+Line 375: $$alter table public.payments add constraint payments_status_check_v2 check (
+Line 382: create table if not exists public.workflows (
+Line 391: alter table public.workflows add column if not exists application_id uuid;
+Line 392: alter table public.workflows add column if not exists stage text default 'application_received';
+Line 393: alter table public.workflows add column if not exists notes text;
+Line 394: alter table public.workflows add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 395: alter table public.workflows add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 403: 'alter table public.workflows add constraint workflows_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+Line 408: $$alter table public.workflows add constraint workflows_stage_check_v2 check (
+Line 415: create table if not exists public.tasks (
+Line 437: alter table public.tasks
+Line 443: alter table public.tasks add column if not exists application_id uuid;
+Line 444: alter table public.tasks add column if not exists task_title text;
+Line 445: alter table public.tasks add column if not exists task_description text;
+Line 446: alter table public.tasks add column if not exists assigned_to text;
+Line 447: alter table public.tasks add column if not exists due_date date;
+Line 448: alter table public.tasks add column if not exists status text default 'pending';
+Line 449: alter table public.tasks add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 450: alter table public.tasks add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 491: 'alter table public.tasks add constraint tasks_application_id_fkey_v2 foreign key (application_id) references public.applications(id) on update cascade on delete cascade'
+Line 496: create table if not exists public.notifications (
+Line 506: alter table public.notifications add column if not exists title text;
+Line 507: alter table public.notifications add column if not exists message text;
+Line 508: alter table public.notifications add column if not exists type text;
+Line 509: alter table public.notifications add column if not exists related_application uuid;
+Line 510: alter table public.notifications add column if not exists created_at timestamptz not null default timezone('utc', now());
+Line 511: alter table public.notifications add column if not exists updated_at timestamptz not null default timezone('utc', now());
+Line 515: 'alter table public.notifications add constraint notifications_related_application_fkey_v2 foreign key (related_application) references public.applications(id) on update cascade on delete set null'
+Line 520: alter table public.countries disable row level security;
+Line 521: alter table public.visa_types disable row level security;
+Line 522: alter table public.customers disable row level security;
+Line 523: alter table public.applications disable row level security;
+Line 524: alter table public.documents disable row level security;
+Line 525: alter table public.payments disable row level security;
+Line 526: alter table public.workflows disable row level security;
+Line 527: alter table public.tasks disable row level security;
+Line 528: alter table public.notifications disable row level security;
+Line 530: grant usage on schema public to anon, authenticated;
+Line 531: grant select, insert, update, delete on table public.countries to anon, authenticated;
+Line 532: grant select, insert, update, delete on table public.visa_types to anon, authenticated;
+Line 533: grant select, insert, update, delete on table public.customers to anon, authenticated;
+Line 534: grant select, insert, update, delete on table public.applications to anon, authenticated;
+Line 535: grant select, insert, update, delete on table public.documents to anon, authenticated;
+Line 536: grant select, insert, update, delete on table public.payments to anon, authenticated;
+Line 537: grant select, insert, update, delete on table public.workflows to anon, authenticated;
+Line 538: grant select, insert, update, delete on table public.tasks to anon, authenticated;
+Line 539: grant select, insert, update, delete on table public.notifications to anon, authenticated;
+Line 542: grant select, insert, update, delete on tables to anon, authenticated;
+Line 558: create policy visa_documents_public_select
+Line 576: create policy visa_documents_public_insert
+Line 594: create policy visa_documents_public_update
+Line 613: create policy visa_documents_public_delete
+
+========== 20260406_extend_invoices_for_visa_pricing.sql ==========
+Line 1: alter table public.invoices add column if not exists country text;
+Line 2: alter table public.invoices add column if not exists visa_type text;
+Line 3: alter table public.invoices add column if not exists govt_fee numeric(12, 2);
+Line 4: alter table public.invoices add column if not exists service_fee numeric(12, 2);
+Line 5: alter table public.invoices add column if not exists consultation_fee numeric(12, 2);
+Line 6: alter table public.invoices add column if not exists gst_percent numeric(12, 2);
+Line 7: alter table public.invoices add column if not exists gst_amount numeric(12, 2);
+
+========== 20260406_visa_fees_import_access.sql ==========
+Line 1: grant usage on schema public to anon, authenticated, service_role;
+Line 3: grant all on table public.visa_fees_import to service_role;
+Line 4: grant select on table public.visa_fees_import to anon, authenticated;
+Line 6: alter table public.visa_fees_import disable row level security;
+
+========== 20260415_relational_pricing_lookup.sql ==========
+Line 3: create table if not exists public.countries (
+Line 12: alter table public.countries add column if not exists name text;
+Line 13: alter table public.countries add column if not exists country_name text;
+Line 14: alter table public.countries add column if not exists country_code text;
+Line 52: create table if not exists public.visa_types (
+Line 62: alter table public.visa_types add column if not exists name text;
+Line 63: alter table public.visa_types add column if not exists country_id uuid;
+Line 64: alter table public.visa_types add column if not exists visa_name text;
+Line 65: alter table public.visa_types add column if not exists visa_category text;
+Line 109: alter table public.applications add column if not exists country_id uuid;
+Line 110: alter table public.applications add column if not exists visa_type_id uuid;
+Line 111: alter table public.applications add column if not exists country_name text;
+Line 112: alter table public.applications add column if not exists visa_type text;
+Line 114: alter table if exists public.visa_fees_import add column if not exists country_id uuid;
+Line 115: alter table if exists public.visa_fees_import add column if not exists visa_type_id uuid;
+Line 116: alter table if exists public.visa_fees_import add column if not exists country_name text;
+Line 117: alter table if exists public.visa_fees_import add column if not exists visa_type text;
+Line 190: execute 'alter table public.visa_fees_import add constraint visa_fees_import_country_id_fkey foreign key (country_id) references public.countries(id) on update cascade on delete set null';
+Line 202: execute 'alter table public.visa_fees_import add constraint visa_fees_import_visa_type_id_fkey foreign key (visa_type_id) references public.visa_types(id) on update cascade on delete set null';
+
+========== 20260422_form_configs.sql ==========
+
+========== 20260427_backend_standardization_audit_state.sql ==========
+Line 1: create table if not exists public.application_status_history (
+Line 3: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+Line 6: changed_by uuid references public.users(id) on update cascade on delete set null,
+Line 12: create table if not exists public.application_events (
+Line 14: application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+Line 16: actor_id uuid references public.users(id) on update cascade on delete set null,
+Line 23: create table if not exists public.audit_logs (
+Line 25: actor_id uuid references public.users(id) on update cascade on delete set null,
+Line 38: alter table public.applications
+Line 41: alter table public.applications
+Line 88: alter table public.applications
+Line 148: alter table public.application_status_history enable row level security;
+Line 149: alter table public.application_events enable row level security;
+Line 150: alter table public.audit_logs enable row level security;
+Line 152: grant select, insert on table public.application_status_history to authenticated;
+Line 153: grant select, insert on table public.application_events to authenticated;
+Line 154: grant insert on table public.audit_logs to authenticated;
+Line 164: create policy application_status_history_authenticated_read
+Line 177: create policy application_events_authenticated_read
+
+========== 20260427_visa_type_requirements_select_policy.sql ==========
+Line 4: execute 'alter table public.visa_type enable row level security';
+Line 5: execute 'grant select on table public.visa_type to anon, authenticated';
+Line 14: execute 'create policy visa_type_select_policy on public.visa_type for select to anon, authenticated using (true)';
+Line 19: execute 'alter table public.requirements enable row level security';
+Line 20: execute 'grant select on table public.requirements to anon, authenticated';
+Line 29: execute 'create policy requirements_select_policy on public.requirements for select to anon, authenticated using (true)';
+
+========== 20260515_rbac_schema.sql ==========
+Line 6: create table if not exists public.permissions (
+Line 79: create table if not exists public.user_roles (
+Line 91: 'alter table public.user_roles add constraint user_roles_user_fk foreign key (user_id) references public.profiles(id) on delete cascade'
+Line 95: 'alter table public.user_roles add constraint user_roles_role_fk foreign key (role_id) references public.roles(id) on delete cascade'
+Line 100: create table if not exists public.role_permissions (
+Line 112: 'alter table public.role_permissions add constraint role_permissions_role_fk foreign key (role_id) references public.roles(id) on delete cascade'
+Line 116: 'alter table public.role_permissions add constraint role_permissions_permission_fk foreign key (permission_id) references public.permissions(id) on delete cascade'
+Line 182: -- Grant read permissions to public
+Line 183: revoke all on public.permissions from public;
+Line 184: revoke all on public.user_roles from public;
+Line 185: revoke all on public.role_permissions from public;
+Line 186: grant select on public.permissions to postgres, authenticated;
+Line 187: grant all on public.user_roles to postgres;
+Line 188: grant select on public.user_roles to authenticated;
+Line 189: grant all on public.role_permissions to postgres;
+Line 190: grant select on public.role_permissions to authenticated;
+
+========== 20260518_create_profiles_table.sql ==========
+Line 4: create table if not exists public.profiles (
+
+========== 20260518_enterprise_rbac_admin.sql ==========
+Line 5: create table if not exists public.organizations (
+Line 20: alter table public.profiles add column if not exists organization_id uuid;
+Line 21: alter table public.profiles add column if not exists is_active boolean not null default true;
+Line 22: alter table public.profiles add column if not exists status text not null default 'active';
+Line 26: 'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+
+========== 20260522_enterprise_auth_system.sql ==========
+Line 7: CREATE TABLE IF NOT EXISTS public.organizations (
+Line 21: CREATE TABLE IF NOT EXISTS public.departments (
+Line 31: CONSTRAINT departments_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 40: CREATE TABLE IF NOT EXISTS public.roles (
+Line 50: CONSTRAINT roles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 60: CREATE TABLE IF NOT EXISTS public.permissions (
+Line 70: CONSTRAINT permissions_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 78: CREATE TABLE IF NOT EXISTS public.role_permissions (
+Line 84: CONSTRAINT role_permissions_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE,
+Line 85: CONSTRAINT role_permissions_permission_fk FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE,
+Line 92: CREATE TABLE IF NOT EXISTS public.profiles (
+Line 93: id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+Line 122: CONSTRAINT profiles_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 123: CONSTRAINT profiles_department_fk FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE SET NULL,
+Line 124: CONSTRAINT profiles_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE SET NULL,
+Line 125: CONSTRAINT profiles_reporting_manager_fk FOREIGN KEY (reporting_manager_id) REFERENCES public.profiles(id) ON DELETE SET NULL,
+Line 138: CREATE TABLE IF NOT EXISTS public.user_roles (
+Line 146: CONSTRAINT user_roles_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+Line 147: CONSTRAINT user_roles_role_fk FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE,
+Line 154: CREATE TABLE IF NOT EXISTS public.employee_permissions (
+Line 162: CONSTRAINT employee_permissions_employee_fk FOREIGN KEY (employee_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+Line 163: CONSTRAINT employee_permissions_permission_fk FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE,
+Line 170: CREATE TABLE IF NOT EXISTS public.sessions (
+Line 183: CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+Line 192: CREATE TABLE IF NOT EXISTS public.login_history (
+Line 205: CONSTRAINT login_history_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+Line 214: CREATE TABLE IF NOT EXISTS public.audit_logs (
+Line 229: CONSTRAINT audit_logs_org_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 230: CONSTRAINT audit_logs_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE SET NULL
+Line 241: CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
+Line 248: CONSTRAINT password_reset_tokens_user_fk FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
+Line 428: ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+Line 429: ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+Line 430: ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+Line 431: ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
+Line 432: ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
+Line 433: ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+Line 434: ALTER TABLE public.login_history ENABLE ROW LEVEL SECURITY;
+Line 435: ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+Line 441: CREATE POLICY "Users can read own profile" ON public.profiles
+Line 445: CREATE POLICY "Users can update own profile" ON public.profiles
+Line 449: CREATE POLICY "Super Admin can read all profiles" ON public.profiles
+Line 460: CREATE POLICY "Super Admin can update all profiles" ON public.profiles
+Line 471: CREATE POLICY "Managers can read subordinates" ON public.profiles
+Line 480: CREATE POLICY "Users can read own sessions" ON public.sessions
+Line 487: CREATE POLICY "Users can read own login history" ON public.login_history
+Line 494: CREATE POLICY "Super Admin can read audit logs" ON public.audit_logs
+
+========== 20260523_enterprise_role_guest.sql ==========
+
+========== 20260524_employee_identity_hierarchy.sql ==========
+Line 4: CREATE TABLE IF NOT EXISTS public.branches (
+Line 14: REFERENCES public.organizations(id) ON DELETE CASCADE,
+Line 24: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS employee_code TEXT;
+Line 25: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS designation TEXT;
+Line 26: ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS joining_date DATE;
+Line 40: 'ALTER TABLE public.profiles ADD CONSTRAINT profiles_branch_fk
+Line 41: FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE SET NULL'
+
+========== 20260527_accounts_module_permissions.sql ==========
+Line 1: -- Add Accounts module permissions and grant them to Super Admin
+
+========== 20260609_reconcile_customers_schema.sql ==========
+Line 22: ALTER TABLE public.customers
+Line 32: ALTER TABLE public.customers
+Line 36: ALTER TABLE public.customers
+Line 40: ALTER TABLE public.customers
+Line 44: ALTER TABLE public.customers
+Line 49: ALTER TABLE public.customers
+Line 54: ALTER TABLE public.customers
+Line 59: ALTER TABLE public.customers
+Line 82: ALTER TABLE public.customers
+Line 88: ALTER TABLE public.customers
+Line 97: ALTER TABLE public.customers
+Line 100: ALTER TABLE public.customers
+Line 103: REFERENCES public.profiles(id)
+Line 109: ALTER TABLE public.customers
+Line 112: ALTER TABLE public.customers
+Line 115: REFERENCES public.countries(id)
+Line 219: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_status_check;
+Line 220: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_user_fk;
+Line 221: -- ALTER TABLE public.customers DROP CONSTRAINT IF EXISTS customers_country_fk;
+Line 231: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS full_name;
+Line 232: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS nationality;
+Line 233: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS date_of_birth;
+Line 234: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS notes;
+Line 235: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS user_id;
+Line 236: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS status;
+Line 237: -- ALTER TABLE public.customers DROP COLUMN IF EXISTS country_id;
+
+========== 20260720_forms_module_upgrade.sql ==========
+
+========== 20260908_audit_contract.sql ==========
+Line 5: ALTER TABLE public.audit_logs
+Line 31: ALTER TABLE public.audit_logs
+Line 34: REFERENCES public.organizations(id)
+
+========== 20260908_customer_organization_ownership.sql ==========
+Line 5: ALTER TABLE public.customers
+Line 8: CREATE TABLE IF NOT EXISTS public.customer_ownership_quarantine (
+Line 13: FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE CASCADE
+Line 17: -- an organization: customers.user_id references profiles.id.
+Line 47: ALTER TABLE public.customers
+Line 50: REFERENCES public.organizations(id)
+Line 61: ALTER TABLE public.customers
+
+========== 20261123_form_configs_and_nexus_permissions.sql ==========
+Line 30: CREATE TABLE IF NOT EXISTS public.form_configs (
+Line 32: country_id uuid NOT NULL REFERENCES public.countries(id) ON DELETE RESTRICT,
+Line 33: visa_type_id uuid NOT NULL REFERENCES public.visa_types(id) ON DELETE RESTRICT,
+Line 65: ALTER TABLE public.form_configs ENABLE ROW LEVEL SECURITY;
+Line 66: DROP POLICY IF EXISTS form_configs_published_read ON public.form_configs;
+Line 67: CREATE POLICY form_configs_published_read
+Line 73: REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+Line 75: GRANT SELECT ON public.form_configs TO anon, authenticated;
+
+========== 20261123_private_document_storage.sql ==========
+Line 20: DROP POLICY IF EXISTS visa_documents_public_select ON storage.objects;
+Line 21: DROP POLICY IF EXISTS visa_documents_public_insert ON storage.objects;
+Line 22: DROP POLICY IF EXISTS visa_documents_public_update ON storage.objects;
+Line 23: DROP POLICY IF EXISTS visa_documents_public_delete ON storage.objects;
+
+========== 20261123_tenant_ownership_and_rls_repair.sql ==========
+Line 8: CREATE TABLE IF NOT EXISTS public.tenant_ownership_quarantine (
+Line 15: ALTER TABLE public.tenant_ownership_quarantine ENABLE ROW LEVEL SECURITY;
+Line 16: REVOKE ALL ON public.tenant_ownership_quarantine FROM anon, authenticated;
+Line 50: EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS organization_id uuid', target_table);
+Line 126: 'ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID',
+Line 137: 'ALTER TABLE public.%I ADD CONSTRAINT %I CHECK (organization_id IS NOT NULL) NOT VALID',
+Line 143: EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', resource_table);
+Line 144: EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated', resource_table);

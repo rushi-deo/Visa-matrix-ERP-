@@ -48,18 +48,25 @@ function Page() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [employees, setEmployees] = useState<Array<{ id: string; department?: string; status?: string }>>([]);
   const [invoices, setInvoices] = useState<Payment[]>([]);
-  const [leads, setLeads] = useState<Array<{ id: string; stage?: string }>>([]);
+  const [leads, setLeads] = useState<Array<{ id: string | number; status?: string }>>([]);
+  const [leadsError, setLeadsError] = useState("");
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; desc: string; time: string; type: string }>>([]);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
+        const leadsRequest = fetchLeads()
+          .then((rows) => ({ rows, error: "" }))
+          .catch((error: unknown) => ({
+            rows: [],
+            error: error instanceof Error ? error.message : "Unable to load leads.",
+          }));
         const [applicationsResp, employeesResp, invoicesResp, leadsResp, notificationsResp] = await Promise.all([
           apiClient.get("/applications"),
           hrWorkspaceApi.getEmployees(),
           fetchPayments(),
-          fetchLeads(),
+          leadsRequest,
           fetchNotifications(),
         ]);
         if (!mounted) return;
@@ -84,7 +91,8 @@ function Page() {
         }));
         setEmployees(Array.isArray(employeesResp?.items) ? employeesResp.items : []);
         setInvoices(invoicesResp as Payment[]);
-        setLeads(leadsResp as Array<{ id: string; stage?: string }>);
+        setLeads(leadsResp.rows);
+        setLeadsError(leadsResp.error);
         setNotifications(notificationsResp as Array<{ id: string; title: string; desc: string; time: string; type: string }>);
       } catch {
         if (mounted) {
@@ -92,6 +100,7 @@ function Page() {
           setEmployees([]);
           setInvoices([]);
           setLeads([]);
+          setLeadsError("Dashboard data could not be loaded.");
           setNotifications([]);
         }
       }
@@ -109,8 +118,6 @@ function Page() {
   const revenueMtd = invoices
     .filter((invoice) => invoice.status === "Paid")
     .reduce((total, invoice) => total + invoice.amount, 0);
-  const wonLeads = leads.filter((lead) => lead.stage === "Won").length;
-  const customerGrowth = Math.round((wonLeads / Math.max(leads.length, 1)) * 100);
   const pipelineStages = ["Draft", "Submitted", "Under Review", "Approved"] as const;
   const pipeline = pipelineStages.map((status) => {
     const count = applications.filter((application) => application.status === status).length;
@@ -188,8 +195,15 @@ function Page() {
         <StatCard label="Active Employees" value={activeEmployees} delta={3.1} icon={Users} accent="info" />
         <StatCard label="Revenue MTD" value={`$${revenueMtd.toLocaleString()}`} delta={18.7} icon={Wallet} accent="success" />
         <StatCard label="Open Tasks" value={0} hint="Backend endpoint not available yet" icon={CheckCircle2} accent="destructive" />
-        <StatCard label="Customer Growth" value={`${customerGrowth}%`} delta={6.8} icon={TrendingUp} accent="primary" />
+        <StatCard
+          label="Lead Records"
+          value={leadsError ? "—" : leads.length}
+          hint={leadsError || "Customer conversion metrics are unavailable until conversion is supported."}
+          icon={TrendingUp}
+          accent="primary"
+        />
       </div>
+      {leadsError ? <p className="mb-6 text-sm text-destructive">Lead metrics unavailable: {leadsError}</p> : null}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <Card>

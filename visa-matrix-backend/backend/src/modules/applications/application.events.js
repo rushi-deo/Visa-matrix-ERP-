@@ -1,5 +1,5 @@
 import supabase from "../../config/supabase.js";
-import logger from "../../core/logger.js";
+import { recordAuditEvent } from "../../core/audit.js";
 import { fromSupabaseError } from "../../core/errors.js";
 
 export const recordApplicationStatusHistory = async ({
@@ -7,15 +7,19 @@ export const recordApplicationStatusHistory = async ({
   fromStatus,
   toStatus,
   changedBy = null,
+  reason = null,
+  metadata = {},
 }) => {
   const { data, error } = await supabase
     .from("application_status_history")
     .insert([
       {
         application_id: applicationId,
-        old_status: fromStatus,
-        new_status: toStatus,
+        from_status: fromStatus,
+        to_status: toStatus,
         changed_by: changedBy,
+        reason,
+        metadata,
       },
     ])
     .select("*")
@@ -37,15 +41,18 @@ export const recordApplicationEvent = async ({
   actorId = null,
   title,
   description = null,
+  metadata = {},
 }) => {
   const { data, error } = await supabase
-    .from("application_timeline")
+    .from("application_events")
     .insert([
       {
         application_id: applicationId,
-        stage: eventType,
-        description: description || title,
-        created_by: actorId,
+        event_type: eventType,
+        actor_id: actorId,
+        title,
+        description,
+        metadata,
       },
     ])
     .select("*")
@@ -63,32 +70,23 @@ export const recordAuditLog = async ({
   action,
   entityType,
   entityId = null,
+  organizationId,
   before = null,
   after = null,
 }) => {
-  const { data, error } = await supabase
-    .from("audit_logs")
-    .insert({
-      table_name: entityType,
-      record_id: entityId,
-      operation: action,
-      old_data: before,
-      new_data: after,
-      changed_by: actorId,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    logger.error("Audit log insert failed", {
-      action,
-      entityType,
-      entityId,
-      error: error.message,
-    });
-
-    throw fromSupabaseError(error, "Failed to record audit log.");
-  }
-
-  return data;
+  return recordAuditEvent({
+    action,
+    resourceType: entityType,
+    resourceId: entityId,
+    organizationId,
+    context: {
+      user: {
+        userId: actorId,
+        organization_id: organizationId,
+      },
+    },
+    before,
+    after,
+    metadata: { source: "application" },
+  });
 };
