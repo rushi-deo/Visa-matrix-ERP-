@@ -6,6 +6,7 @@ import {
   ERP_ROLES,
   ROLE_PERMISSIONS,
   hasModulePermission,
+  normalizeRoleKey,
 } from "../data/accessControl";
 import { loginUser } from "../services/authService";
 import {
@@ -29,12 +30,6 @@ const PERMISSION_ALIASES = {
   workflow: ["workflows"],
   workflows: ["workflow"],
 };
-
-const normalizeRoleKey = (role = "") =>
-  String(role)
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "_");
 
 const permissionName = (moduleName, action) => `${moduleName}:${action}`;
 
@@ -64,19 +59,17 @@ function buildPermissionMap(roles, rolePermissionPayloads) {
 }
 
 function normalizeUser(user = {}) {
-  const emailPrefix = user.email?.split("@")[0] ?? "visa-matrix-user";
-
   return {
-    id: user.id ?? user.user_id ?? emailPrefix,
-    name: user.name ?? user.full_name ?? user.email ?? emailPrefix,
+    ...user,
+    id: user.id ?? user.user_id ?? user.authUserId ?? "",
+    name: user.name ?? user.full_name ?? user.email ?? "",
     email: user.email ?? "",
-    role: user.role ?? "counselor",
+    role: user.role ?? "",
     roleId: user.roleId ?? user.role_id ?? null,
     permissions: Array.isArray(user.permissions) ? user.permissions : [],
-    organization_id: user.organization_id ?? user.organizationId ?? "visa-matrix",
-    organization_name: user.organization_name ?? user.organizationName ?? "Visa Matrix",
+    organization_id: user.organization_id ?? user.organizationId ?? null,
+    organization_name: user.organization_name ?? user.organizationName ?? null,
     is_external: user.is_external ?? user.isExternal ?? false,
-    ...user,
   };
 }
 
@@ -93,9 +86,15 @@ function readStoredSession() {
       return null;
     }
 
+    const user = normalizeUser(session.user);
+    if (!user.id || !user.organization_id || !normalizeRoleKey(user.role)) {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+
     return {
       token: session.token,
-      user: normalizeUser(session.user),
+      user,
     };
   } catch {
     return null;
@@ -133,7 +132,16 @@ export function AuthProvider({ children }) {
   });
 
   const applySession = useCallback((nextSession) => {
-    if (!nextSession?.token || !nextSession?.user) {
+    const nextUser =
+      nextSession?.token && nextSession?.user
+        ? normalizeUser(nextSession.user)
+        : null;
+    if (
+      !nextSession?.token ||
+      !nextUser?.id ||
+      !nextUser.organization_id ||
+      !normalizeRoleKey(nextUser.role)
+    ) {
       userRef.current = null;
       sessionIdentityRef.current = { token: "", userId: null };
       setUserState(null);
@@ -143,10 +151,9 @@ export function AuthProvider({ children }) {
       setAllPermissions([]);
       setRolePermissions(ROLE_PERMISSIONS);
       persistSession(null);
-      return;
+      return false;
     }
 
-    const nextUser = normalizeUser(nextSession.user);
     const identityChanged =
       sessionIdentityRef.current.token !== nextSession.token ||
       sessionIdentityRef.current.userId !== nextUser.id;
@@ -165,6 +172,7 @@ export function AuthProvider({ children }) {
       return [nextUser, ...withoutCurrent];
     });
     persistSession({ token: nextSession.token, user: nextUser });
+    return true;
   }, []);
 
   useEffect(() => {
@@ -271,7 +279,11 @@ export function AuthProvider({ children }) {
 
       try {
         const authSession = await loginUser({ email, password });
-        applySession(authSession);
+        if (!applySession(authSession)) {
+          throw new Error(
+            "The authenticated profile is missing its organization or role assignment.",
+          );
+        }
         return authSession;
       } finally {
         setLoading(false);
@@ -300,6 +312,9 @@ export function AuthProvider({ children }) {
       if (!user || !moduleName) {
         return false;
       }
+      if (!user.organization_id || !normalizeRoleKey(user.role)) {
+        return false;
+      }
 
       const directPermission = permissionName(moduleName, action);
       const aliasPermissions = (PERMISSION_ALIASES[moduleName] ?? []).map((alias) =>
@@ -325,6 +340,9 @@ export function AuthProvider({ children }) {
 
   const hasRole = useCallback(
     (allowedRoles = []) => {
+      if (!user?.organization_id || !normalizeRoleKey(user.role)) {
+        return false;
+      }
       if (!allowedRoles.length) {
         return true;
       }
@@ -334,7 +352,7 @@ export function AuthProvider({ children }) {
         currentRole && allowedRoles.map(normalizeRoleKey).includes(currentRole),
       );
     },
-    [user?.role],
+    [user],
   );
 
   const switchUser = useCallback(() => undefined, []);
@@ -400,7 +418,7 @@ export function AuthProvider({ children }) {
   );
 
   const assignUserRole = useCallback(
-    async (userId, role, organizationId) => {
+    async (userId, role) => {
       const roleRecord =
         rbacRoles.find((item) => item.id === role || item.name === role || item.code === role) ??
         null;
@@ -408,13 +426,13 @@ export function AuthProvider({ children }) {
       setManagedUsers((previousUsers) =>
         previousUsers.map((item) =>
           item.id === userId
-            ? { ...item, role: nextRoleName, roleId: roleRecord?.id ?? item.roleId, organization_id: organizationId }
+            ? { ...item, role: nextRoleName, roleId: roleRecord?.id ?? item.roleId }
             : item,
         ),
       );
 
       if (user?.id === userId) {
-        setUser({ ...user, role: nextRoleName, roleId: roleRecord?.id, organization_id: organizationId });
+        setUser({ ...user, role: nextRoleName, roleId: roleRecord?.id });
       }
 
       if (roleRecord?.id) {

@@ -1,5 +1,12 @@
 # Staging Bootstrap Blockers
 
+**Current review:** identity/RBAC decisions, current runtime contracts, and the
+uniquely versioned comment-only baseline review are superseded by
+[`staging-baseline-review/BASELINE_MIGRATION_PLAN.md`](./staging-baseline-review/BASELINE_MIGRATION_PLAN.md)
+and [`staging-baseline-review/IDENTITY_ORGANIZATION_RBAC_BLOCKERS.md`](./staging-baseline-review/IDENTITY_ORGANIZATION_RBAC_BLOCKERS.md).
+This blocker table is retained as historical inventory; it is not the current
+migration order or authorization decision.
+
 These are repository-evidenced decisions that prevent a safe executable bootstrap. They are not reasons to guess at schema.
 
 | ID | Blocker | Evidence | Required resolution |

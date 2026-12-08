@@ -4,6 +4,81 @@
 **Decision:** **NOT PRODUCTION-READY**  
 **Staging decision:** **Not ready for migration/deployment** until schema reconciliation and approval gates pass.
 
+## Approved-design implementation gate (2026-12-08)
+
+The latest approved directions are recorded in
+[CANONICAL_SCHEMA_DECISIONS.md](./staging-baseline-review/CANONICAL_SCHEMA_DECISIONS.md)
+and reflected in the
+[baseline migration plan](./staging-baseline-review/BASELINE_MIGRATION_PLAN.md):
+UUID lead IDs and profile-backed assignment/display mapping; explicit lead
+conversion and the approved status lifecycle; customers separate from Auth
+profiles; required customer and organization ownership for applications;
+invoice-linked payments that retain application reporting; authenticated HR
+APIs without silent mock fallback; Super Admin organization provisioning;
+tenant Admin employee invitations; and secure Auth invitation/activation.
+
+Executable migrations and dependent runtime changes remain **blocked** by
+the lead write-authorization contract; application delete/dependency
+decisions; absent authoritative pricing and quotation/item schemas; tax,
+status, refund, item, source and retention decisions (documented in
+[FINANCE_SCHEMA_PROPOSAL.md](./staging-baseline-review/FINANCE_SCHEMA_PROPOSAL.md)),
+the unmounted `/v1/hr/*` contract and mock-only screen
+scope, invitation/provisioning-state and audit persistence, and unverified
+RLS/Storage/migration-ledger state. Payment FK intent is approved as required
+`invoice_id`; customer-only invoice payments may have no application link, and
+legacy rows must not be auto-linked. This lead-authorization review was
+documentation-only: no runtime code or migration was changed, and no
+database connection or SQL/migration execution occurred.
+Documentation-only checks do not validate PostgreSQL syntax or runtime
+behavior.
+
+**Staging remains BLOCKED; production remains NOT READY.** Resume schema and
+runtime implementation only after the remaining specifications are supplied
+and reviewed. Do not treat this repository review as deployment approval.
+
+## Latest repository-only remediation addendum
+
+The Phase 2–7 review preserved the NOT READY decision. Repository changes
+align Auth-linked profiles and `user_roles` authorization, approve the stated
+role aliases, remove role-only cross-tenant bypasses and direct employee
+permission expansion, route application/customer service operations through
+authenticated APIs, validate finance request allowlists, align communication
+fields/parents, and clean up uploaded objects when metadata creation fails.
+Leads remain fail-closed. Historical seeds grant generic `crm:create` and
+`crm:edit` to Admin/Super Admin roles, but no lead route maps those
+permissions to create/update/assignment; only `leads:view` is explicitly
+used for lead reads. The role-permission relation and current permission
+repository do not establish organization-consistent, active permission
+assignments. Historical migrations grant authenticated SELECT on
+`role_permissions` without enabling RLS on that table; the live Staging
+grant/policy state was not queried. The Super Admin wildcard cannot replace
+a lead tenant predicate. See the lead authorization evidence in
+[CANONICAL_SCHEMA_DECISIONS.md](./staging-baseline-review/CANONICAL_SCHEMA_DECISIONS.md).
+
+**Approval gate:** confirm whether the tenant-scoped `Admin` role's existing
+`crm:create` may authorize `POST /api/leads` and whether `crm:edit` includes
+`PUT` updates and `owner_id` reassignment. Until this mapping is explicitly
+approved and enforced with same-organization checks for the actor, lead,
+role, and assignee, plus validation of the permission's active state and
+global/tenant scope, all lead writes must remain HTTP 503. The platform
+Super Admin allowlist does not provide a cross-tenant lead bypass, and the
+organization-scoped `Super Admin` role is not implicitly authorized for
+leads by its name.
+
+Latest local checks are recorded in [TEST_RESULTS.md](./TEST_RESULTS.md):
+backend tests (73), lint and syntax check pass; frontend tests (12), lint,
+typecheck and build pass, with the existing large-chunk advisory. Static
+review confirms the eight baseline review files are uniquely ordered and
+comment-only. No SQL, Supabase connection, migration, Staging/Production
+change, backup restore, live RLS test, Storage policy test, or deployment was
+performed.
+
+**Current staging decision: BLOCKED.** The review set does not contain
+executable DDL. It must not be copied into an apply path until the listed
+schema, role-seed, direct-client, finance, audit, Storage, migration-ledger,
+and recovery blockers are resolved. Production readiness remains **NOT
+READY** pending live verification and operational recovery evidence.
+
 ## Severity summary
 
 | Severity | Finding | Status |
@@ -15,7 +90,7 @@
 | High | Full auth role workflows, payments/invoicing/business E2E, backup restore, monitoring, and deployment rollback were not run | Open |
 | High | NEXUS deployment/runtime/container health and Node >=24 certification are unverified | Open; local HTTPS guard fixed |
 | Medium | NEXUS audit write errors are swallowed in some sensitive controller paths | Open |
-| Medium | Frontend has direct Supabase customer/application access in addition to API access; effective RLS contract unknown | Open |
+| Medium | Remaining frontend direct Supabase country/form and legacy HR access lacks verified RLS; HR also has seeded-data fallback | Open |
 | Medium | Frontend bundle emits >500 kB warning; module-splitting not addressed | Open |
 | Medium | Upload allowlist checks extension/MIME metadata but does not inspect file signatures or malware | Open |
 | Low | Duplicate legacy/module route/service surfaces increase contract drift risk | Inventory only; do not remove without usage evidence |

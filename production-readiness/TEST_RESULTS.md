@@ -1,5 +1,30 @@
 # Test Results
 
+## Phase 2–7 repository-only remediation
+
+**Scope:** local source/tests and static migration review only. No Supabase
+connection, SQL execution, migration application, or deployment was performed.
+
+| Project | Check | Result |
+|---|---|---|
+| Backend | `npm test` | **PASS** — 73 tests, 0 failures |
+| Backend | `npm run lint` | **PASS** |
+| Backend | `npm run build` | **PASS** — syntax checked 245 JavaScript files; not a bundled build |
+| Frontend | `npm test` | **PASS** — 12 tests, 0 failures |
+| Frontend | `npm run lint` | **PASS** |
+| Frontend | `npm run typecheck` | **PASS** |
+| Frontend | `npm run build` | **PASS with advisory** — 1,411.65 kB minified JavaScript chunk exceeds Vite's 500 kB warning threshold |
+| Migration review | Static file/order check | **PASS** — 8 unique ascending `20261208043431`–`20261208043438` files; all comment-only; historical migration tree unchanged |
+| Worktree hygiene | `git diff --check` plus untracked whitespace scan | **PASS** |
+
+Focused regression tests cover role-only permissions, two-organization access,
+finance allowlists, application ownership fields, communication parent and
+recipient scoping, document upload cleanup/cross-tenant denial, and audit/event
+column contracts. PostgreSQL syntax, live RLS, Storage policies and Staging
+data-plane behavior remain **untested** because no executable DDL or remote
+connection was permitted. NEXUS and dependency audits were not rerun in this
+remediation.
+
 ## Latest local verification
 
 **Run date:** 2026-11-30

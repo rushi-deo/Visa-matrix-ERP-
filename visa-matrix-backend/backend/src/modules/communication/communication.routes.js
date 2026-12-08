@@ -26,7 +26,7 @@ const querySchema = z.object({
   search: z.string().optional(),
 });
 
-const bodySchema = z
+const messageFieldsSchema = z
   .object({
     application_id: z.string().uuid().optional(),
     customer_id: z.string().uuid().optional(),
@@ -35,11 +35,25 @@ const bodySchema = z
     content: z.string().min(2).optional(),
     body: z.string().min(2).optional(),
     recipient_email: z.string().email().optional(),
+    status: z.string().min(1).max(50).optional(),
   })
-  .passthrough()
-  .refine((payload) => Object.keys(payload).length > 0, {
+  .strict();
+
+export const messageCreateBodySchema = messageFieldsSchema.refine(
+  (payload) =>
+    Boolean(payload.application_id || payload.customer_id) &&
+    Boolean(payload.content || payload.body),
+  {
+    message: "A message requires content and an application or customer link.",
+  },
+);
+
+export const messageUpdateBodySchema = messageFieldsSchema.refine(
+  (payload) => Object.keys(payload).length > 0,
+  {
     message: "At least one field must be provided.",
-  });
+  },
+);
 
 router.use(authenticateUser);
 
@@ -58,13 +72,13 @@ router.get(
 router.post(
   "/messages",
   authorize("admin", "agent", "case_manager"),
-  requestValidator({ body: bodySchema }),
+  requestValidator({ body: messageCreateBodySchema }),
   createMessageController,
 );
 router.put(
   "/messages/:id",
   authorize("admin", "agent", "case_manager"),
-  requestValidator({ params: paramsSchema, body: bodySchema }),
+  requestValidator({ params: paramsSchema, body: messageUpdateBodySchema }),
   updateMessageController,
 );
 

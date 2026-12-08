@@ -16,19 +16,32 @@ test("document updates return a signed URL using the caller's tenant context", a
     organization_id: "organization-a",
   };
   const requests = [];
+  let storageDeleteFails = true;
   const server = createServer(async (request, response) => {
     const requestUrl = new URL(request.url, "http://127.0.0.1");
     requests.push({ method: request.method, pathname: requestUrl.pathname, search: requestUrl.search });
 
     if (requestUrl.pathname === "/rest/v1/documents" && request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(document));
+      response.end(
+        JSON.stringify(
+          requestUrl.searchParams.get("organization_id") === "eq.organization-a"
+            ? document
+            : [],
+        ),
+      );
       return;
     }
 
     if (requestUrl.pathname === "/rest/v1/applications" && request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(application));
+      response.end(
+        JSON.stringify(
+          requestUrl.searchParams.get("organization_id") === "eq.organization-a"
+            ? application
+            : [],
+        ),
+      );
       return;
     }
 
@@ -41,15 +54,27 @@ test("document updates return a signed URL using the caller's tenant context", a
       return;
     }
 
+    if (requestUrl.pathname === "/rest/v1/documents" && request.method === "POST") {
+      response.writeHead(500, { "content-type": "application/json" });
+      response.end(JSON.stringify({ message: "Metadata insert failed" }));
+      return;
+    }
+
     if (requestUrl.pathname.startsWith("/storage/v1/object/sign/")) {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ signedURL: "/object/sign/visa-documents/test-signed-path" }));
       return;
     }
 
-    if (requestUrl.pathname.startsWith("/storage/v1/object/")) {
-      response.writeHead(500, { "content-type": "application/json" });
-      response.end(JSON.stringify({ message: "Storage unavailable" }));
+    if (requestUrl.pathname.startsWith("/storage/v1/object/") && request.method === "POST") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ Key: "uploaded-object" }));
+      return;
+    }
+
+    if (requestUrl.pathname.startsWith("/storage/v1/object/") && request.method === "DELETE") {
+      response.writeHead(storageDeleteFails ? 500 : 200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ message: storageDeleteFails ? "Storage unavailable" : "Removed" }));
       return;
     }
 
@@ -62,7 +87,12 @@ test("document updates return a signed URL using the caller's tenant context", a
   process.env.SUPABASE_URL = `http://127.0.0.1:${port}`;
 
   try {
-    const { deleteDocumentRecord, updateDocumentRecord } = await import(
+    const {
+      deleteDocumentRecord,
+      getDocument,
+      updateDocumentRecord,
+      uploadDocumentRecord,
+    } = await import(
       "../src/modules/documents/document.service.js"
     );
     const authContext = {
@@ -95,6 +125,61 @@ test("document updates return a signed URL using the caller's tenant context", a
           method === "DELETE" && pathname === "/rest/v1/documents",
       ),
       "document metadata must remain when storage deletion fails",
+    );
+
+    const otherTenant = {
+      userId: "employee-b",
+      organizationId: "organization-b",
+      role: "admin",
+    };
+    await assert.rejects(getDocument("document-a", otherTenant));
+    await assert.rejects(updateDocumentRecord("document-a", { status: "verified" }, otherTenant));
+    await assert.rejects(deleteDocumentRecord("document-a", otherTenant));
+    const storageUploadsBeforeDeniedRequest = requests.filter(
+      ({ method, pathname }) =>
+        method === "POST" && pathname.startsWith("/storage/v1/object/"),
+    ).length;
+    await assert.rejects(
+      uploadDocumentRecord({
+        file: {
+          buffer: Buffer.from("private document"),
+          originalname: "passport.pdf",
+          mimetype: "application/pdf",
+          size: 16,
+        },
+        body: { applicationId: "application-a" },
+        authContext: otherTenant,
+      }),
+    );
+    assert.equal(
+      requests.filter(
+        ({ method, pathname }) =>
+          method === "POST" && pathname.startsWith("/storage/v1/object/"),
+      ).length,
+      storageUploadsBeforeDeniedRequest,
+      "cross-tenant upload must be denied before writing to Storage",
+    );
+
+    storageDeleteFails = false;
+    await assert.rejects(
+      uploadDocumentRecord({
+        file: {
+          buffer: Buffer.from("private document"),
+          originalname: "passport.pdf",
+          mimetype: "application/pdf",
+          size: 16,
+        },
+        body: { applicationId: "application-a" },
+        authContext,
+      }),
+      /Failed to create documents record/,
+    );
+    assert.ok(
+      requests.some(
+        ({ method, pathname }) =>
+          method === "DELETE" && pathname === "/storage/v1/object/visa-documents",
+      ),
+      "uploaded object is removed when its metadata insert fails",
     );
   } finally {
     server.closeAllConnections();

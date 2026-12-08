@@ -16,6 +16,27 @@ test("JWT access fails closed when the access profile cannot be loaded", async (
       response.end("[]");
       return;
     }
+    if (requestUrl.pathname === "/rest/v1/user_roles") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify([
+          {
+            role_id: "44444444-4444-4444-8444-444444444444",
+            roles: {
+              id: "44444444-4444-4444-8444-444444444444",
+              name: "Employee",
+              organization_id: organizationId,
+            },
+          },
+        ]),
+      );
+      return;
+    }
+    if (requestUrl.pathname === "/rest/v1/employee_permissions") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end("[]");
+      return;
+    }
 
     if (requestUrl.pathname !== "/rest/v1/profiles") {
       response.writeHead(404);
@@ -35,7 +56,6 @@ test("JWT access fails closed when the access profile cannot be loaded", async (
         ? "null"
         : JSON.stringify({
             id: userId,
-            user_id: userId,
             email: "employee@example.test",
             organization_id: organizationId,
             is_active: true,
@@ -46,6 +66,7 @@ test("JWT access fails closed when the access profile cannot be loaded", async (
                 roles: {
                   id: "44444444-4444-4444-8444-444444444444",
                   name: "Employee",
+                  organization_id: organizationId,
                 },
               },
             ],

@@ -1,0 +1,7 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 4 of 8. Proposed version: 20261208043434.
+-- Scope: customers, one API-compatible lead persistence contract,
+-- applications, application events/history, and audit.
+-- Dependencies: stages 1-3 and trusted tenant ownership.
+-- Resolve frontend leads versus backend new_applications and align competing
+-- audit/event writers before adding columns, foreign keys, or policies.

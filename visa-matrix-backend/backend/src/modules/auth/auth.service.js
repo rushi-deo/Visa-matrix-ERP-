@@ -1,63 +1,56 @@
 import jwt from "jsonwebtoken";
 import env from "../../config/env.js";
 import {
-  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "../../core/errors.js";
 import {
-  createAuthUser,
-  createUserProfile,
-  deleteAuthUser,
-  findUserProfileByEmail,
   findUserProfileById,
   signInWithPassword,
 } from "./auth.repository.js";
-import { getUserRole, getRoleByName } from "../admin/role.repository.js";
-import { getRolePermissionNames } from "../admin/permission.repository.js";
-import {
-  isGuestRole,
-  normalizeEnterpriseRole,
-} from "../../config/rbac.js";
+import { getUserEffectivePermissions } from "../admin/permission.repository.js";
+import { normalizeEnterpriseRole } from "../../config/rbac.js";
+import { getRequiredOrganizationId } from "../../utils/tenantSecurity.js";
 
-const signToken = async (user) => {
-  // Fetch role from user_roles table
-  let userRole = user.role || "Employee";
-  let permissions = [];
-
-  const roleFromDb = await getUserRole(user.id);
-  if (roleFromDb) {
-    userRole = roleFromDb;
-  }
-
-  // Fetch permissions for the role
-  if (userRole) {
-    const roleData = await getRoleByName(userRole);
-    if (roleData?.id) {
-      permissions = await getRolePermissionNames(roleData.id);
-    }
-  }
-
-  userRole = normalizeEnterpriseRole(userRole);
-
-  if (userRole === "Super Admin") {
-    permissions = ["*"];
-  }
-
+const signToken = (user) => {
   return jwt.sign(
     {
       sub: user.id,
       userId: user.id,
-      authUserId: user.user_id || null,
+      authUserId: user.id,
       email: user.email,
-      role: userRole,
-      permissions,
+      role: user.role,
+      permissions: user.permissions,
     },
     env.jwtSecret,
     {
       expiresIn: env.jwtExpiresIn,
     },
   );
+};
+
+const resolveAuthenticatedProfile = async (profile) => {
+  const organizationId = getRequiredOrganizationId(profile);
+  const access = await getUserEffectivePermissions(profile.id, organizationId);
+  const role = normalizeEnterpriseRole(access.role?.name);
+
+  if (!role) {
+    throw new ForbiddenError("A valid user role assignment is required.");
+  }
+  if (role === "Guest") {
+    throw new ForbiddenError("Guest accounts cannot access the employee portal.");
+  }
+
+  const permissions = access.permissions
+    .map((permission) => permission.name)
+    .filter(Boolean);
+
+  return {
+    ...profile,
+    role,
+    roleId: access.roleId,
+    permissions: role === "Super Admin" ? ["*"] : permissions,
+  };
 };
 
 const sanitizeUser = (user) => {
@@ -78,64 +71,30 @@ const sanitizeUser = (user) => {
   };
 };
 
-export const register = async (payload) => {
-  if (payload.role === "admin") {
-    throw new ForbiddenError(
-      "Admin accounts must be provisioned by an existing administrator.",
-    );
-  }
-
-  const existingUser = await findUserProfileByEmail(payload.email);
-
-  if (existingUser) {
-    throw new ConflictError("A user with this email already exists.");
-  }
-
-  const authUser = await createAuthUser({
-    email: payload.email,
-    password: payload.password,
-    fullName: payload.fullName,
-    role: payload.role,
-  });
-
-  try {
-    const userProfile = await createUserProfile({
-      authUserId: authUser.id,
-      fullName: payload.fullName,
-      email: payload.email,
-      phone: payload.phone,
-      role: payload.role,
-    });
-
-    const token = await signToken(userProfile);
-
-    return {
-      token,
-      user: sanitizeUser(userProfile),
-    };
-  } catch (error) {
-    await deleteAuthUser(authUser.id).catch(() => null);
-    throw error;
-  }
+export const register = async () => {
+  throw new ForbiddenError(
+    "Registration requires trusted organization provisioning and is not available through public self-service.",
+  );
 };
 
 export const login = async (payload) => {
   const session = await signInWithPassword(payload);
-  const userProfile = await findUserProfileByEmail(payload.email);
+  const authUserId = session.user?.id;
+  if (!authUserId) {
+    throw new NotFoundError("Authenticated user identity was not returned.");
+  }
+  const userProfile = await findUserProfileById(authUserId);
 
   if (!userProfile) {
     throw new NotFoundError("User profile not found.");
   }
 
-  if (isGuestRole(normalizeEnterpriseRole(userProfile.role))) {
-    throw new ForbiddenError("Guest accounts cannot access the employee portal.");
-  }
-
-  const token = await signToken(userProfile);
+  const authenticatedProfile = await resolveAuthenticatedProfile(userProfile);
+  const token = signToken(authenticatedProfile);
 
   return {
     token,
-    user: sanitizeUser(userProfile),
+    user: sanitizeUser(authenticatedProfile),
     session: {
       providerToken: session.session?.provider_token || null,
       accessToken: session.session?.access_token || null,
@@ -153,14 +112,6 @@ export const logout = async () => {
 
 export const getCurrentUser = async (authContext) => {
   const userProfile = await findUserProfileById(authContext.userId);
-
-  if (!userProfile && !authContext.email) {
-    throw new NotFoundError("Authenticated user profile not found.");
-  }
-
-  return sanitizeUser({
-    ...userProfile,
-    organization_id:
-      userProfile?.organization_id || authContext.organization_id || null,
-  });
+  const authenticatedProfile = await resolveAuthenticatedProfile(userProfile);
+  return sanitizeUser(authenticatedProfile);
 };

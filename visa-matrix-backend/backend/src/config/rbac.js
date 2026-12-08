@@ -7,6 +7,8 @@ export const ENTERPRISE_ROLES = Object.freeze([
   "Admin",
   "HR Manager",
   "Finance Manager",
+  "Visa Consultant",
+  "Operations Manager",
   "Visa Officer",
   "Employee",
   "Guest",
@@ -23,34 +25,42 @@ export const ROLE_LEVEL = Object.freeze({
   "Super Admin": 50,
 });
 
-const ROLE_ALIAS_TO_CANONICAL = Object.freeze({
+export const ROLE_ALIAS_TO_CANONICAL = Object.freeze({
   super_admin: "Super Admin",
   "super admin": "Super Admin",
   superadmin: "Super Admin",
   admin: "Admin",
   administrator: "Admin",
+  manager: "Admin",
   hr: "HR Manager",
   "hr manager": "HR Manager",
   hr_manager: "HR Manager",
   finance: "Finance Manager",
   "finance manager": "Finance Manager",
   finance_manager: "Finance Manager",
+  finance: "Finance Manager",
+  accountant: "Finance Manager",
+  visa_consultant: "Visa Consultant",
+  "visa consultant": "Visa Consultant",
+  counselor: "Visa Consultant",
+  operations_manager: "Operations Manager",
+  "operations manager": "Operations Manager",
+  operations: "Operations Manager",
   "visa officer": "Visa Officer",
   visa_officer: "Visa Officer",
   case_manager: "Visa Officer",
   "case manager": "Visa Officer",
   agent: "Visa Officer",
   sales: "Employee",
-  manager: "Admin",
   employee: "Employee",
   customer: "Guest",
   guest: "Guest",
 });
 
-export const normalizeEnterpriseRole = (role = "") => {
+export const resolveEnterpriseRole = (role = "") => {
   const trimmed = String(role || "").trim();
   if (!trimmed) {
-    return "Employee";
+    return null;
   }
 
   if (ENTERPRISE_ROLES.includes(trimmed)) {
@@ -64,12 +74,34 @@ export const normalizeEnterpriseRole = (role = "") => {
     ROLE_ALIAS_TO_CANONICAL[trimmed] ||
     ROLE_ALIAS_TO_CANONICAL[aliasKey] ||
     ROLE_ALIAS_TO_CANONICAL[underscored] ||
-    "Employee"
+    null
   );
 };
 
-export const normalizeRoleCode = (role = "") =>
-  normalizeEnterpriseRole(role).toLowerCase().replace(/\s+/g, "_");
+export const getEnterpriseRoleAliases = (role = "") => {
+  const canonicalRole = resolveEnterpriseRole(role);
+  if (!canonicalRole) {
+    return [];
+  }
+
+  return [
+    canonicalRole,
+    ...Object.entries(ROLE_ALIAS_TO_CANONICAL)
+      .filter(([, value]) => value === canonicalRole)
+      .map(([alias]) => alias),
+  ];
+};
+
+export const normalizeEnterpriseRole = (role = "") =>
+  resolveEnterpriseRole(role) || "";
+
+export const normalizeRoleCode = (role = "") => {
+  const canonicalRole = normalizeEnterpriseRole(role);
+  if (canonicalRole === "Finance Manager") {
+    return "finance";
+  }
+  return canonicalRole.toLowerCase().replace(/\s+/g, "_");
+};
 
 export const isSuperAdminRole = (role) =>
   normalizeRoleCode(role) === "super_admin";
@@ -88,6 +120,9 @@ export const hasRoleAccess = (userRole, allowedRoles = []) => {
   }
 
   const canonical = normalizeEnterpriseRole(userRole);
+  if (!canonical) {
+    return false;
+  }
 
   if (isGuestRole(canonical)) {
     return false;

@@ -4,7 +4,7 @@ import { ForbiddenError } from "../core/errors.js";
 import {
   applyTenantToPayload,
   assertTenantAccess,
-  canBypassTenantCheck,
+  getTenantOrganizationScope,
 } from "./tenantSecurity.js";
 
 const organizationA = "11111111-1111-4111-8111-111111111111";
@@ -50,13 +50,13 @@ test("new records cannot forge another tenant", () => {
   );
 });
 
-test("admin bypass is based on normalized role identifiers and still requires record ownership", () => {
-  assert.equal(canBypassTenantCheck({ role: " Super Admin " }), true);
-  assert.equal(canBypassTenantCheck({ role: "ADMIN" }), true);
-  assert.equal(canBypassTenantCheck({ role: "case_manager" }), false);
-  assert.throws(() => assertTenantAccess({ id: "unowned" }, { role: "Super Admin" }), ForbiddenError);
-  assert.equal(
-    assertTenantAccess({ organization_id: organizationB }, { role: "Super Admin" }).organization_id,
-    organizationB,
-  );
+test("tenant administrator roles do not bypass required organization ownership", () => {
+  for (const role of ["Admin", "Super Admin"]) {
+    assert.throws(() => getTenantOrganizationScope({ role }), ForbiddenError);
+    assert.throws(
+      () => assertTenantAccess({ organization_id: organizationB }, { role }),
+      ForbiddenError,
+    );
+    assert.throws(() => applyTenantToPayload({ name: "unscoped" }, { role }), ForbiddenError);
+  }
 });

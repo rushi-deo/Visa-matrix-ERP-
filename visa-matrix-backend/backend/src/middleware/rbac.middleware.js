@@ -9,6 +9,7 @@ import {
   normalizeEnterpriseRole,
   normalizeRoleCode,
 } from "../config/rbac.js";
+import { getUserEffectivePermissions } from "../modules/admin/permission.repository.js";
 
 const normalizeRequiredPermissions = (requiredPermissions = []) => {
   if (
@@ -29,8 +30,7 @@ const loadUserAccessProfile = async (userId) => {
     email,
     organization_id,
     is_active,
-    status,
-    user_roles(role_id, roles(id, name, description))
+    status
 `)
     .eq("id", userId)
     .maybeSingle();
@@ -58,9 +58,39 @@ const loadUserAccessProfile = async (userId) => {
     };
   }
 
-  const resolvedRole = normalizeEnterpriseRole(
-    profile.user_roles?.[0]?.roles?.name,
-  );
+  if (typeof profile.organization_id !== "string" || !profile.organization_id.trim()) {
+    return {
+      blocked: true,
+      statusCode: 403,
+      message: "User organization context is required.",
+    };
+  }
+
+  let access;
+  try {
+    access = await getUserEffectivePermissions(
+      profile.id,
+      profile.organization_id,
+    );
+  } catch (error) {
+    if (error?.statusCode === 403 || error?.statusCode === 404) {
+      return {
+        blocked: true,
+        statusCode: 403,
+        message: "User role could not be verified.",
+      };
+    }
+    throw error;
+  }
+
+  const resolvedRole = normalizeEnterpriseRole(access.role?.name);
+  if (!resolvedRole) {
+    return {
+      blocked: true,
+      statusCode: 403,
+      message: "User role could not be verified.",
+    };
+  }
 
   if (isGuestRole(resolvedRole)) {
     return {
@@ -69,24 +99,10 @@ const loadUserAccessProfile = async (userId) => {
     };
   }
 
-  const assignedRole = profile?.user_roles?.[0]?.roles || null;
-  const roleId = assignedRole?.id || null;
-  let permissions = [];
-
-  if (roleId) {
-    const { data: rolePermissions, error: permissionError } = await supabase
-      .from("role_permissions")
-      .select("permissions(name)")
-      .eq("role_id", roleId);
-
-    if (permissionError) {
-      throw new Error("Unable to load permissions for the authenticated user.");
-    }
-
-    permissions = (rolePermissions || [])
-      .map((item) => item.permissions?.name)
-      .filter(Boolean);
-  }
+  const permissions =
+    resolvedRole === "Super Admin"
+      ? ["*"]
+      : access.permissions.map((permission) => permission.name).filter(Boolean);
 
   return {
     blocked: false,
@@ -96,8 +112,8 @@ const loadUserAccessProfile = async (userId) => {
       email: profile.email || null,
       role: resolvedRole,
       roleCode: normalizeRoleCode(resolvedRole),
-      roleId,
-      organization_id: profile.organization_id || null,
+      roleId: access.roleId,
+      organization_id: profile.organization_id,
       permissions,
     },
   };

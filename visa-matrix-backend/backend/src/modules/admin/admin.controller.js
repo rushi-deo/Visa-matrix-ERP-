@@ -15,19 +15,23 @@ import {
   removePermissionFromRole,
   replaceRolePermissions,
 } from "./permission.repository.js";
+import { getRequiredOrganizationId } from "../../utils/tenantSecurity.js";
+import { getAuthRole } from "../../utils/tenantSecurity.js";
+import { ForbiddenError } from "../../core/errors.js";
+import { normalizeRoleCode } from "../../config/rbac.js";
 
 export const listAdminUsersController = asyncHandler(async (req, res) => {
-  const data = await getAdminUsers(req.query);
+  const data = await getAdminUsers(req.query, req.auth);
   return sendSuccess(res, data);
 });
 
 export const listAuditLogsController = asyncHandler(async (req, res) => {
-  const data = await getAdminAuditLogs(req.query);
+  const data = await getAdminAuditLogs(req.query, req.auth);
   return sendSuccess(res, data);
 });
 
-export const getSystemStatsController = asyncHandler(async (_req, res) => {
-  const data = await getAdminSystemStats();
+export const getSystemStatsController = asyncHandler(async (req, res) => {
+  const data = await getAdminSystemStats(req.auth);
   return sendSuccess(res, data);
 });
 
@@ -62,11 +66,12 @@ export const getCurrentUserController = asyncHandler(async (req, res) => {
  * Get all roles with their permissions count
  */
 export const getAllRolesController = asyncHandler(async (req, res) => {
-  const roles = await getAllRoles();
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const roles = await getAllRoles(organizationId);
 
   const rolesWithPermissions = await Promise.all(
     roles.map(async (role) => {
-      const permissions = await getRolePermissions(role.id);
+      const permissions = await getRolePermissions(role.id, organizationId);
       return {
         ...role,
         permissionCount: permissions.length,
@@ -89,7 +94,8 @@ export const getAllRolesController = asyncHandler(async (req, res) => {
  */
 export const getRoleByIdController = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const role = await getRoleById(id);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(id, organizationId);
 
   if (!role) {
     return res.status(404).json({
@@ -98,7 +104,7 @@ export const getRoleByIdController = asyncHandler(async (req, res) => {
     });
   }
 
-  const permissions = await getRolePermissions(id);
+  const permissions = await getRolePermissions(id, organizationId);
 
   return sendSuccess(
     res,
@@ -115,7 +121,8 @@ export const getRoleByIdController = asyncHandler(async (req, res) => {
  */
 export const updateRoleController = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const role = await getRoleById(id);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(id, organizationId);
 
   if (!role) {
     return res.status(404).json({
@@ -124,7 +131,16 @@ export const updateRoleController = asyncHandler(async (req, res) => {
     });
   }
 
-  const updatedRole = await updateRoleById(id, req.body);
+  const actorIsSuperAdmin = normalizeRoleCode(getAuthRole(req.auth)) === "super_admin";
+  if (
+    !actorIsSuperAdmin &&
+    (normalizeRoleCode(role.name) === "super_admin" ||
+      (req.body.name && normalizeRoleCode(req.body.name) === "super_admin"))
+  ) {
+    throw new ForbiddenError("Only a Super Admin can manage or create a Super Admin role.");
+  }
+
+  const updatedRole = await updateRoleById(id, req.body, organizationId);
 
   if (!updatedRole) {
     return res.status(500).json({
@@ -161,7 +177,8 @@ export const getAllPermissionsController = asyncHandler(async (req, res) => {
 export const getRolePermissionsController = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const role = await getRoleById(id);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(id, organizationId);
   if (!role) {
     return res.status(404).json({
       success: false,
@@ -169,7 +186,7 @@ export const getRolePermissionsController = asyncHandler(async (req, res) => {
     });
   }
 
-  const permissions = await getRolePermissions(id);
+  const permissions = await getRolePermissions(id, organizationId);
 
   return sendSuccess(
     res,
@@ -197,7 +214,8 @@ export const assignPermissionController = asyncHandler(async (req, res) => {
     });
   }
 
-  const role = await getRoleById(roleId);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(roleId, organizationId);
   if (!role) {
     return res.status(404).json({
       success: false,
@@ -205,7 +223,7 @@ export const assignPermissionController = asyncHandler(async (req, res) => {
     });
   }
 
-  const result = await assignPermissionToRole(roleId, permissionId);
+  const result = await assignPermissionToRole(roleId, permissionId, organizationId);
 
   if (!result) {
     return res.status(500).json({
@@ -228,7 +246,8 @@ export const updateRolePermissionsController = asyncHandler(async (req, res) => 
   const { id: roleId } = req.params;
   const { permissionIds = [] } = req.body;
 
-  const role = await getRoleById(roleId);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(roleId, organizationId);
   if (!role) {
     return res.status(404).json({
       success: false,
@@ -236,7 +255,7 @@ export const updateRolePermissionsController = asyncHandler(async (req, res) => 
     });
   }
 
-  const result = await replaceRolePermissions(roleId, permissionIds);
+  const result = await replaceRolePermissions(roleId, permissionIds, organizationId);
 
   if (!result) {
     return res.status(500).json({
@@ -245,7 +264,7 @@ export const updateRolePermissionsController = asyncHandler(async (req, res) => 
     });
   }
 
-  const permissions = await getRolePermissions(roleId);
+  const permissions = await getRolePermissions(roleId, organizationId);
 
   return sendSuccess(res, { role, permissions }, {
     message: "Role permissions updated successfully",
@@ -260,7 +279,8 @@ export const updateRolePermissionsController = asyncHandler(async (req, res) => 
 export const removePermissionController = asyncHandler(async (req, res) => {
   const { id: roleId, permissionId } = req.params;
 
-  const role = await getRoleById(roleId);
+  const organizationId = getRequiredOrganizationId(req.auth);
+  const role = await getRoleById(roleId, organizationId);
   if (!role) {
     return res.status(404).json({
       success: false,
@@ -268,7 +288,7 @@ export const removePermissionController = asyncHandler(async (req, res) => {
     });
   }
 
-  const success = await removePermissionFromRole(roleId, permissionId);
+  const success = await removePermissionFromRole(roleId, permissionId, organizationId);
 
   if (!success) {
     return res.status(500).json({
@@ -294,7 +314,7 @@ export const updateUserRoleController = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { roleId } = req.body;
 
-  const updatedUser = await changeAdminUserRole(userId, roleId);
+  const updatedUser = await changeAdminUserRole(userId, roleId, req.auth);
 
   return sendSuccess(res, updatedUser, {
     message: "User role updated successfully",
@@ -309,7 +329,7 @@ export const updateUserStatusController = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { isActive } = req.body;
 
-  const updatedUser = await changeAdminUserStatus(userId, Boolean(isActive));
+  const updatedUser = await changeAdminUserStatus(userId, Boolean(isActive), req.auth);
 
   return sendSuccess(res, updatedUser, {
     message: "User status updated successfully",

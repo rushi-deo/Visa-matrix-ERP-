@@ -1,11 +1,106 @@
 import supabase from "../../config/supabase.js";
-import { fromSupabaseError } from "../../core/errors.js";
+import { ForbiddenError, NotFoundError, fromSupabaseError } from "../../core/errors.js";
+
+const requireOrganizationId = (organizationId) => {
+  if (typeof organizationId !== "string" || !organizationId.trim()) {
+    throw new ForbiddenError("User organization context is required.");
+  }
+  return organizationId;
+};
+
+const assertRoleOrganization = async (roleId, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("roles")
+    .select("id")
+    .eq("id", roleId)
+    .eq("organization_id", tenantId)
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to verify role organization.");
+  if (!data) throw new NotFoundError("Role not found.");
+};
+
+export const getUserEffectivePermissions = async (
+  userId,
+  organizationId,
+  { requireRole = true } = {},
+) => {
+  const tenantId = requireOrganizationId(organizationId);
+  if (typeof userId !== "string" || !userId.trim()) {
+    throw new ForbiddenError("Authenticated user context is required.");
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, organization_id")
+    .eq("id", userId)
+    .eq("organization_id", tenantId)
+    .maybeSingle();
+  if (profileError) {
+    throw fromSupabaseError(profileError, "Failed to verify user organization.");
+  }
+  if (!profile) {
+    throw new NotFoundError("User not found in this organization.");
+  }
+
+  const { data: assignments, error: assignmentError } = await supabase
+    .from("user_roles")
+    .select("role_id, roles(id, name, organization_id)")
+    .eq("user_id", userId);
+  if (assignmentError) {
+    throw fromSupabaseError(assignmentError, "Failed to fetch user role.");
+  }
+
+  if ((assignments || []).length > 1) {
+    throw new ForbiddenError("User has ambiguous role assignments.");
+  }
+
+  const assignment = assignments?.[0] || null;
+  const role = assignment?.roles || null;
+  if (role && role.organization_id !== tenantId) {
+    throw new ForbiddenError("User role belongs to another organization.");
+  }
+  if (requireRole && !role) {
+    throw new ForbiddenError("User role assignment is required.");
+  }
+
+  const roleResult = role
+    ? await supabase
+        .from("role_permissions")
+        .select("permissions(id, name, description, module, action)")
+        .eq("role_id", role.id)
+    : { data: [], error: null };
+
+  if (roleResult.error) {
+    throw fromSupabaseError(
+      roleResult.error,
+      "Failed to fetch role permissions.",
+    );
+  }
+
+  const permissions = [
+    ...(roleResult.data || []),
+  ]
+    .map((row) => row.permissions)
+    .filter(Boolean);
+
+  return {
+    role,
+    roleId: role?.id || null,
+    permissions: [
+      ...new Map(
+        permissions.map((permission) => [permission.id, permission]),
+      ).values(),
+    ],
+  };
+};
 
 /**
  * Fetch all permissions for a role
  * Joins role_permissions and permissions tables
  */
-export const getRolePermissions = async (roleId) => {
+export const getRolePermissions = async (roleId, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   const { data, error } = await supabase
     .from("role_permissions")
     .select("permissions(id, name, description, module, action)")
@@ -28,9 +123,16 @@ export const getRolePermissions = async (roleId) => {
 /**
  * Fetch permission names for a role (as array of strings)
  */
-export const getRolePermissionNames = async (roleId) => {
-  const permissions = await getRolePermissions(roleId);
-  return permissions.map((permission) => permission.name);
+export const getRolePermissionNames = async (roleId, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
+  const { data, error } = await supabase
+    .from("role_permissions")
+    .select("permissions(name)")
+    .eq("role_id", roleId);
+  if (error) throw fromSupabaseError(error, "Failed to fetch role permissions.");
+  return (data || [])
+    .map((item) => item.permissions?.name)
+    .filter(Boolean);
 };
 
 /**
@@ -136,7 +238,8 @@ export const getPermissionByName = async (permissionName) => {
 /**
  * Assign permission to role
  */
-export const assignPermissionToRole = async (roleId, permissionId) => {
+export const assignPermissionToRole = async (roleId, permissionId, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   try {
     const { data, error } = await supabase
       .from("role_permissions")
@@ -178,7 +281,8 @@ export const assignPermissionToRole = async (roleId, permissionId) => {
 /**
  * Replace all permissions for a role
  */
-export const replaceRolePermissions = async (roleId, permissionIds = []) => {
+export const replaceRolePermissions = async (roleId, permissionIds = [], organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   try {
     const nextPermissionIds = [...new Set(permissionIds)].filter(Boolean);
 
@@ -221,7 +325,8 @@ export const replaceRolePermissions = async (roleId, permissionIds = []) => {
 /**
  * Remove permission from role
  */
-export const removePermissionFromRole = async (roleId, permissionId) => {
+export const removePermissionFromRole = async (roleId, permissionId, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   try {
     const { error } = await supabase
       .from("role_permissions")
@@ -244,7 +349,8 @@ export const removePermissionFromRole = async (roleId, permissionId) => {
 /**
  * Bulk assign permissions to role
  */
-export const bulkAssignPermissionsToRole = async (roleId, permissionIds) => {
+export const bulkAssignPermissionsToRole = async (roleId, permissionIds, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   try {
     const records = permissionIds.map((permissionId) => ({
       role_id: roleId,
@@ -271,7 +377,8 @@ export const bulkAssignPermissionsToRole = async (roleId, permissionIds) => {
 /**
  * Clear all permissions from role
  */
-export const clearRolePermissions = async (roleId) => {
+export const clearRolePermissions = async (roleId, organizationId) => {
+  await assertRoleOrganization(roleId, organizationId);
   try {
     const { error } = await supabase
       .from("role_permissions")

@@ -6,17 +6,17 @@ import {
   getRevenueReport,
 } from "./report.service.js";
 
-export const applicationsReportController = asyncHandler(async (_req, res) => {
-  const data = await getApplicationsReport();
+export const applicationsReportController = asyncHandler(async (req, res) => {
+  const data = await getApplicationsReport(req.auth);
   return sendSuccess(res, data);
 });
 
-export const revenueReportController = asyncHandler(async (_req, res) => {
-  const data = await getRevenueReport();
+export const revenueReportController = asyncHandler(async (req, res) => {
+  const data = await getRevenueReport(req.auth);
   return sendSuccess(res, data);
 });
 
-export const agentsReportController = asyncHandler(async (_req, res) => {
-  const data = await getAgentsReport();
+export const agentsReportController = asyncHandler(async (req, res) => {
+  const data = await getAgentsReport(req.auth);
   return sendSuccess(res, data);
 });

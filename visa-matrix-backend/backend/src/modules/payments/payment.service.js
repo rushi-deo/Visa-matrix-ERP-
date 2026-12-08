@@ -40,15 +40,28 @@ export const getPayment = async (id, authContext = {}) => {
 };
 
 export const createPaymentRecord = async (payload, authContext = {}) => {
+  const paymentFields = [
+    "application_id",
+    "invoice_number",
+    "amount",
+    "currency",
+    "payment_status",
+    "payment_method",
+  ];
+  const paymentPayload = Object.fromEntries(
+    paymentFields
+      .filter((field) => Object.hasOwn(payload, field))
+      .map((field) => [field, payload[field]]),
+  );
   const nextPayload =
-    payload.payment_status || payload.status
-      ? payload
+    paymentPayload.payment_status
+      ? paymentPayload
       : {
-          ...payload,
+          ...paymentPayload,
           payment_status: "pending",
         };
 
-  const application = await getApplication(payload.application_id, authContext);
+  const application = await getApplication(paymentPayload.application_id, authContext);
   const payment = await createPayment(applyTenantToPayload({
     ...nextPayload,
     organization_id: application.organization_id,
@@ -56,21 +69,21 @@ export const createPaymentRecord = async (payload, authContext = {}) => {
 
   await emitSystemNotification({
     userId: authContext.userId || null,
-    applicationId: payment.application_id || payload.application_id || null,
+    applicationId: payment.application_id || paymentPayload.application_id || null,
     type: "payment_created",
     title: "Payment recorded",
     message: `Payment ${payment.id} has been recorded.`,
     channel: "in_app",
     metadata: {
-      amount: payment.amount || payload.amount,
-      currency: payment.currency || payload.currency,
+      amount: payment.amount || paymentPayload.amount,
+      currency: payment.currency || paymentPayload.currency,
     },
   }).catch(() => null);
 
   if ((payment.payment_status || payment.status) === "paid") {
     await emitSystemNotification({
       userId: authContext.userId || null,
-      applicationId: payment.application_id || payload.application_id || null,
+      applicationId: payment.application_id || paymentPayload.application_id || null,
       type: "payment_confirmed",
       title: "Payment confirmed",
       message: `Payment ${payment.id} was confirmed successfully.`,

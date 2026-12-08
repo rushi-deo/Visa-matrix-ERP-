@@ -18,18 +18,18 @@ export const EMPLOYEE_PROFILE_SELECT = `
   organization_id,
   department_id,
   branch_id,
-  role_id,
   reporting_manager_id,
   metadata,
-  roles:role_id (id, name),
-  departments:department_id (id, name),
-  branches:branch_id (id, name, code),
+  user_roles(role_id, roles(id, name, organization_id)),
+  departments:department_id (id, name, organization_id),
+  branches:branch_id (id, name, code, organization_id),
   reporting_manager:reporting_manager_id (
     id,
     full_name,
     designation,
     employee_code,
-    roles:role_id (id, name)
+    organization_id,
+    user_roles(role_id, roles(id, name, organization_id))
   )
 `;
 
@@ -72,6 +72,7 @@ export async function wouldCreateReportingCycle(
   supabase,
   employeeId,
   managerId,
+  organizationId,
 ) {
   const selfCheck = validateReportingAssignment(employeeId, managerId);
   if (!selfCheck.valid) {
@@ -96,6 +97,7 @@ export async function wouldCreateReportingCycle(
       .from("profiles")
       .select("reporting_manager_id")
       .eq("id", currentId)
+      .eq("organization_id", organizationId)
       .maybeSingle();
 
     if (error) {
@@ -113,6 +115,31 @@ export function mapEmployeeRecord(record) {
     return null;
   }
 
+  const organizationId = String(record.organization_id || "");
+  const roleAssignment =
+    Array.isArray(record.user_roles) && record.user_roles.length === 1
+      ? record.user_roles[0]
+      : null;
+  const role = roleAssignment?.roles?.organization_id === record.organization_id
+    ? roleAssignment.roles
+    : null;
+  const department = record.departments?.organization_id === record.organization_id
+    ? record.departments
+    : null;
+  const branch = record.branches?.organization_id === record.organization_id
+    ? record.branches
+    : null;
+  const manager = record.reporting_manager?.organization_id === record.organization_id
+    ? record.reporting_manager
+    : null;
+  const managerAssignment =
+    Array.isArray(manager?.user_roles) && manager.user_roles.length === 1
+      ? manager.user_roles[0]
+      : null;
+  const managerRole = managerAssignment?.roles?.organization_id === organizationId
+    ? managerAssignment.roles
+    : null;
+
   return {
     id: record.id,
     employeeId: record.employee_code || null,
@@ -127,27 +154,27 @@ export function mapEmployeeRecord(record) {
     lastLoginAt: record.last_login_at,
     createdAt: record.created_at,
     organizationId: record.organization_id,
-    role: record.roles
-      ? { id: record.roles.id, name: record.roles.name }
+    role: role
+      ? { id: role.id, name: role.name }
       : null,
-    department: record.departments
-      ? { id: record.departments.id, name: record.departments.name }
+    department: department
+      ? { id: department.id, name: department.name }
       : null,
-    branch: record.branches
+    branch: branch
       ? {
-          id: record.branches.id,
-          name: record.branches.name,
-          code: record.branches.code,
+          id: branch.id,
+          name: branch.name,
+          code: branch.code,
         }
       : null,
-    reportingTo: record.reporting_manager
+    reportingTo: manager
       ? {
-          id: record.reporting_manager.id,
-          fullName: record.reporting_manager.full_name,
-          designation: record.reporting_manager.designation,
-          employeeId: record.reporting_manager.employee_code,
-          roleName: record.reporting_manager.roles?.name || null,
-          label: formatManagerLabel(record.reporting_manager),
+          id: manager.id,
+          fullName: manager.full_name,
+          designation: manager.designation,
+          employeeId: manager.employee_code,
+          roleName: managerRole?.name || null,
+          label: formatManagerLabel({ ...manager, roles: managerRole }),
         }
       : null,
     metadata: record.metadata || {},

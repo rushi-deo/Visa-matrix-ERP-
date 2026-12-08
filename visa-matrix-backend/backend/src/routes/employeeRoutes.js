@@ -5,10 +5,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requestValidator } from "../middleware/requestValidator.js";
-import authenticateToken, {
-  requireRole,
+import {
+  authenticateToken,
+  authorizeRoles as requireRole,
   requireSuperAdmin,
-} from "../middleware/authenticationMiddleware.js";
+} from "../middleware/rbac.middleware.js";
 import {
   getEmployees,
   getEmployee,
@@ -26,7 +27,7 @@ const router = Router();
 
 const HR_MANAGE_ROLES = ["Super Admin", "Admin", "HR Manager"];
 
-const createEmployeeSchema = z.object({
+export const createEmployeeSchema = z.object({
   email: z.string().email(),
   fullName: z.string().min(2).max(120),
   phone: z.string().min(6).max(30).optional(),
@@ -41,9 +42,9 @@ const createEmployeeSchema = z.object({
   status: z
     .enum(["pending", "active", "suspended", "inactive"])
     .optional(),
-});
+}).strict();
 
-const updateEmployeeSchema = z.object({
+export const updateEmployeeSchema = z.object({
   fullName: z.string().min(2).max(120).optional(),
   phone: z.string().min(6).max(30).optional().nullable(),
   departmentId: z.string().uuid().optional().nullable(),
@@ -55,12 +56,15 @@ const updateEmployeeSchema = z.object({
   employeeCode: z.string().max(40).optional(),
   profilePhoto: z.string().url().optional().nullable(),
   status: z.enum(["pending", "active", "suspended", "inactive"]).optional(),
-});
+}).strict();
 
-const assignRoleSchema = z.object({
+export const assignRoleSchema = z.object({
   userId: z.string().uuid(),
   roleId: z.string().uuid(),
-});
+}).strict();
+
+const employeeIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
+const permissionUserParamsSchema = z.object({ userId: z.string().uuid() }).strict();
 
 router.use(authenticateToken);
 
@@ -85,9 +89,9 @@ router.get(
       limit: z.coerce.number().int().positive().max(100).default(20),
       role: z.string().optional(),
       department: z.string().optional(),
-      status: z.string().optional(),
-      search: z.string().optional(),
-    }),
+      status: z.enum(["pending", "active", "suspended", "inactive"]).optional(),
+      search: z.string().max(120).optional(),
+    }).strict(),
   }),
   getEmployees,
 );
@@ -95,6 +99,7 @@ router.get(
 router.get(
   "/:id",
   requireRole(...HR_MANAGE_ROLES, "Visa Officer", "Finance Manager", "Employee"),
+  requestValidator({ params: employeeIdParamsSchema }),
   getEmployee,
 );
 
@@ -108,7 +113,7 @@ router.post(
 router.patch(
   "/:id",
   requireRole(...HR_MANAGE_ROLES),
-  requestValidator({ body: updateEmployeeSchema }),
+  requestValidator({ params: employeeIdParamsSchema, body: updateEmployeeSchema }),
   updateEmployee,
 );
 
@@ -118,7 +123,8 @@ router.patch(
   requestValidator({
     body: z.object({
       status: z.enum(["pending", "active", "suspended", "inactive"]),
-    }),
+    }).strict(),
+    params: employeeIdParamsSchema,
   }),
   changeEmployeeStatus,
 );
@@ -136,7 +142,8 @@ router.patch(
   requestValidator({
     body: z.object({
       isLocked: z.boolean(),
-    }),
+    }).strict(),
+    params: employeeIdParamsSchema,
   }),
   toggleAccountLock,
 );
@@ -144,6 +151,7 @@ router.patch(
 router.get(
   "/:userId/permissions",
   requireRole(...HR_MANAGE_ROLES),
+  requestValidator({ params: permissionUserParamsSchema }),
   getEmployeePermissions,
 );
 

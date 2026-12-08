@@ -6,10 +6,7 @@ import {
   updateCustomer,
 } from "./customer.repository.js";
 import { ForbiddenError, RequestValidationError } from "../../core/errors.js";
-import { normalizeRoleCode } from "../../config/rbac.js";
 import { applyTenantToPayload, assertTenantAccess } from "../../utils/tenantSecurity.js";
-
-const TENANT_WIDE_ROLE_CODES = new Set(["admin", "super_admin"]);
 
 export const getCustomerTenantContext = (authContext = {}) => {
   const organizationId =
@@ -18,17 +15,6 @@ export const getCustomerTenantContext = (authContext = {}) => {
     authContext.user?.organization_id ||
     authContext.user?.organizationId ||
     null;
-  const role = normalizeRoleCode(
-    authContext.role ||
-      authContext.roleCode ||
-      authContext.user?.role ||
-      authContext.user?.roleCode,
-  );
-
-  if (TENANT_WIDE_ROLE_CODES.has(role)) {
-    return { organizationId: null };
-  }
-
   if (!organizationId) {
     throw new ForbiddenError("Customer organization context is required.");
   }

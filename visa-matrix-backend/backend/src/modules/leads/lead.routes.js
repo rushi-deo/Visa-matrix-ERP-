@@ -1,10 +1,14 @@
 import { Router } from "express";
 import { requestValidator } from "../../middleware/requestValidator.js";
 import { authenticateUser } from "../../middleware/auth.js";
-import { authorizeLeadsView } from "./lead.authorization.js";
-import { rejectLeadWrites } from "./lead.access.js";
+import {
+  authorizeLeadsCreate,
+  authorizeLeadsEdit,
+  authorizeLeadsView,
+} from "./lead.authorization.js";
 import {
   leadCreateBodySchema,
+  leadConvertBodySchema,
   leadIdParamsSchema,
   leadListQuerySchema,
   leadUpdateBodySchema,
@@ -16,6 +20,7 @@ import {
   createLeadController,
   updateLeadController,
   deleteLeadController,
+  convertLeadController,
 } from "./lead.controller.js";
 
 const router = Router();
@@ -36,20 +41,26 @@ router.get(
 );
 router.post(
   "/",
+  authorizeLeadsCreate,
   requestValidator({ body: leadCreateBodySchema }),
-  rejectLeadWrites,
   createLeadController,
+);
+router.post(
+  "/:id/convert",
+  authorizeLeadsEdit,
+  requestValidator({ params: leadIdParamsSchema, body: leadConvertBodySchema }),
+  convertLeadController,
 );
 router.put(
   "/:id",
+  authorizeLeadsEdit,
   requestValidator({ params: leadIdParamsSchema, body: leadUpdateBodySchema }),
-  rejectLeadWrites,
   updateLeadController,
 );
 router.delete(
   "/:id",
+  authorizeLeadsEdit,
   requestValidator({ params: leadIdParamsSchema }),
-  rejectLeadWrites,
   deleteLeadController,
 );
 

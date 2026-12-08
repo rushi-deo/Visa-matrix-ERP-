@@ -4,6 +4,7 @@ import {
   fetchTasksForReport,
   fetchUsersForReport,
 } from "./report.repository.js";
+import { normalizeRoleCode } from "../../config/rbac.js";
 
 const getApplicationStatus = (application) => {
   return application.status || application.application_status || "unknown";
@@ -13,8 +14,8 @@ const getPaymentStatus = (payment) => {
   return payment.payment_status || payment.status || "unknown";
 };
 
-export const getApplicationsReport = async () => {
-  const applications = await fetchApplicationsForReport();
+export const getApplicationsReport = async (authContext) => {
+  const applications = await fetchApplicationsForReport(authContext);
 
   const byStatus = applications.reduce((result, application) => {
     const key = getApplicationStatus(application);
@@ -35,8 +36,8 @@ export const getApplicationsReport = async () => {
   };
 };
 
-export const getRevenueReport = async () => {
-  const payments = await fetchPaymentsForReport();
+export const getRevenueReport = async (authContext) => {
+  const payments = await fetchPaymentsForReport(authContext);
 
   const totals = payments.reduce((result, payment) => {
     const currency = payment.currency || "UNKNOWN";
@@ -75,14 +76,20 @@ export const getRevenueReport = async () => {
   };
 };
 
-export const getAgentsReport = async () => {
+export const getAgentsReport = async (authContext) => {
   const [users, tasks] = await Promise.all([
-    fetchUsersForReport(),
-    fetchTasksForReport(),
+    fetchUsersForReport(authContext),
+    fetchTasksForReport(authContext),
   ]);
 
+  const agents = users.filter((user) =>
+    ["agent", "case_manager", "visa_officer"].includes(
+      normalizeRoleCode(user.currentRole || user.role),
+    ),
+  );
+
   return {
-    agents: users.map((user) => {
+    agents: agents.map((user) => {
       const assignedTasks = tasks.filter((task) => {
         return String(task.assigned_to || "") === String(user.id);
       });

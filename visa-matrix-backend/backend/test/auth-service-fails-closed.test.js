@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 test("auth does not issue fallback access when profile or RBAC lookups fail", async () => {
   const userId = "11111111-1111-4111-8111-111111111111";
   const roleId = "22222222-2222-4222-8222-222222222222";
+  const organizationId = "33333333-3333-4333-8333-333333333333";
   let failurePoint = "user_roles";
 
   const server = createServer((request, response) => {
@@ -44,8 +45,8 @@ test("auth does not issue fallback access when profile or RBAC lookups fail", as
       response.end(
         JSON.stringify({
           id: userId,
-          user_id: userId,
           email: "employee@example.test",
+          organization_id: organizationId,
           role: "Employee",
         }),
       );
@@ -64,7 +65,11 @@ test("auth does not issue fallback access when profile or RBAC lookups fail", as
         JSON.stringify([
           {
             role_id: roleId,
-            roles: { id: roleId, name: "Employee" },
+            roles: {
+              id: roleId,
+              name: "Employee",
+              organization_id: organizationId,
+            },
           },
         ]),
       );

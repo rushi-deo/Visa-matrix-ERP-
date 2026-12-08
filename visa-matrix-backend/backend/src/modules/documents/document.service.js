@@ -5,6 +5,7 @@ import {
   uploadBufferToStorage,
 } from "../../utils/fileUpload.js";
 import { ForbiddenError, RequestValidationError } from "../../core/errors.js";
+import logger from "../../core/logger.js";
 import { emitSystemNotification } from "../notifications/notification.service.js";
 import { getApplication } from "../applications/application.service.js";
 import {
@@ -75,18 +76,33 @@ export const uploadDocumentRecord = async ({ file, body, authContext }) => {
     storagePath,
   });
 
-  const document = await createDocument(applyTenantToPayload({
-    application_id: body.applicationId,
-    document_type: body.documentType || body.document_type || null,
-    file_name: file.originalname,
-    file_url: `storage://${uploadedFile.storagePath}`,
-    storage_path: uploadedFile.storagePath,
-    mime_type: file.mimetype,
-    size_bytes: file.size,
-    uploaded_by: authContext.userId || null,
-    status: "uploaded",
-    organization_id: application.organization_id,
-  }, authContext));
+  let document;
+  try {
+    document = await createDocument(applyTenantToPayload({
+      application_id: body.applicationId,
+      document_type: body.documentType || body.document_type || null,
+      file_name: file.originalname,
+      file_url: `storage://${uploadedFile.storagePath}`,
+      storage_path: uploadedFile.storagePath,
+      mime_type: file.mimetype,
+      size_bytes: file.size,
+      uploaded_by: authContext.userId || null,
+      status: "uploaded",
+      organization_id: application.organization_id,
+    }, authContext));
+  } catch (metadataError) {
+    try {
+      await removeStoredFile(uploadedFile.storagePath);
+    } catch (cleanupError) {
+      logger.error("Uploaded document cleanup failed after metadata insert error", {
+        metadataError:
+          metadataError instanceof Error ? metadataError.message : "Unknown error",
+        cleanupError:
+          cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+      });
+    }
+    throw metadataError;
+  }
 
   await emitSystemNotification({
     userId: authContext.userId || null,

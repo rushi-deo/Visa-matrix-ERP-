@@ -1,7 +1,7 @@
 import { AppError } from "../../core/errors.js";
 
 export class LeadAccessUnavailableError extends AppError {
-  constructor(message = "Lead data access is disabled until record ownership and tenant isolation are verified.") {
+  constructor(message = "Lead access is disabled until the UUID-backed leads schema, API identifiers, and tenant ownership contract are reconciled.") {
     super(message, 503);
   }
 }
@@ -9,7 +9,7 @@ export class LeadAccessUnavailableError extends AppError {
 export const rejectLeadWrites = (_req, _res, next) => {
   next(
     new LeadAccessUnavailableError(
-      "Lead writes are disabled until write permissions and record ownership are verified.",
+      "Lead writes are disabled until the UUID-backed leads schema, API identifiers, and tenant ownership contract are reconciled.",
     ),
   );
 };

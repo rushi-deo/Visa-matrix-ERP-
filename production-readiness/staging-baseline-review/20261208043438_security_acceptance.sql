@@ -1,0 +1,7 @@
+-- REVIEW ONLY; NOT AN EXECUTABLE MIGRATION.
+-- Proposed order: 8 of 8. Proposed version: 20261208043438.
+-- Scope: final schema/grant/RLS/Storage coverage and acceptance checks.
+-- Every table-producing stage must already install its approved least-
+-- privilege grants and RLS. This stage must not defer or temporarily enable
+-- broad access. Run cross-tenant, role, direct-client, and document negative
+-- tests against an isolated test database before staging approval.

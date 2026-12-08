@@ -1,4 +1,4 @@
-import { supabase } from "../supabase";
+import apiClient, { extractResponseData } from "./apiClient";
 
 const toArray = (value) => {
   if (Array.isArray(value)) {
@@ -29,20 +29,14 @@ const normalizeCustomer = (customer = {}) => ({
     customer.activeApplications ?? customer.active_applications ?? 0,
 });
 
-function getCustomersTable() {
-  if (!supabase) {
-    throw new Error("Supabase client is not configured.");
-  }
-
-  return supabase.from("customers");
-}
-
 export async function fetchCustomers() {
-  const { data, error } = await getCustomersTable().select("*");
+  const response = await apiClient.get("/customers");
+  const payload = extractResponseData(response);
+  const customers = Array.isArray(payload?.items)
+    ? payload.items
+    : Array.isArray(payload)
+      ? payload
+      : [];
 
-  if (error) {
-    throw error;
-  }
-
-  return Array.isArray(data) ? data.map(normalizeCustomer) : [];
+  return customers.map(normalizeCustomer);
 }

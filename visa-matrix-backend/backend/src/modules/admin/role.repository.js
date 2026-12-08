@@ -1,6 +1,15 @@
 import supabase from "../../config/supabase.js";
-import { normalizeRoleCode } from "../../config/rbac.js";
-import { fromSupabaseError } from "../../core/errors.js";
+import {
+  getEnterpriseRoleAliases,
+  normalizeRoleCode,
+  resolveEnterpriseRole,
+} from "../../config/rbac.js";
+import {
+  ForbiddenError,
+  NotFoundError,
+  fromSupabaseError,
+} from "../../core/errors.js";
+import { getRequiredOrganizationId } from "../../utils/tenantSecurity.js";
 
 const roleSelectColumns = "id, name, description, created_at, organization_id, level, status";
 
@@ -19,112 +28,133 @@ const mapRoleRecord = (role) => {
  * Fetch user's role from database
  * Queries user_roles table with role details
  */
-export const getUserRole = async (userId) => {
+export const getUserRole = async (userId, organizationId) => {
+  const details = await getUserRoleWithDetails(userId, organizationId);
+  return details?.role?.name || null;
+};
+
+/**
+ * Fetch a user's single role assignment after verifying the profile tenant.
+ */
+export const getUserRoleWithDetails = async (userId, organizationId) => {
+  const tenantId = getRequiredOrganizationId({
+    organization_id: organizationId,
+  });
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, organization_id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profileError) {
+    throw fromSupabaseError(profileError, "Failed to fetch user profile.");
+  }
+  if (!profile) {
+    return null;
+  }
+  if (profile.organization_id !== tenantId) {
+    throw new ForbiddenError("User belongs to another organization.");
+  }
+
   const { data, error } = await supabase
     .from("user_roles")
-    .select("role_id, roles(id, name)")
+    .select("id, role_id, assigned_at, roles(id, name, description, organization_id)")
     .eq("user_id", userId)
-    .maybeSingle();
+    .limit(2);
 
   if (error) {
     throw fromSupabaseError(error, "Failed to fetch user role.");
   }
 
-  if (!data?.roles) {
+  if ((data || []).length > 1) {
+    throw new ForbiddenError("User has ambiguous role assignments.");
+  }
+
+  const assignment = data?.[0] || null;
+  if (!assignment?.roles) {
     return null;
   }
 
-  return data.roles.name;
-};
-
-/**
- * Fetch user's full role with details
- */
-export const getUserRoleWithDetails = async (userId) => {
-  try {
-    const { data, error } = await supabase
-      .from("user_roles")
-      .select("id, role_id, assigned_at, roles(id, name, description)")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (error) {
-      console.error("Error fetching user role with details:", error);
-      return null;
-    }
-
-    if (!data?.roles) {
-      return null;
-    }
-
-    return {
-      userRoleId: data.id,
-      roleId: data.role_id,
-      assignedAt: data.assigned_at,
-      role: data.roles,
-    };
-  } catch (error) {
-    console.error("Error in getUserRoleWithDetails:", error);
-    return null;
+  if (assignment.roles.organization_id !== tenantId) {
+    throw new ForbiddenError("User role belongs to another organization.");
   }
+
+  return {
+    userRoleId: assignment.id,
+    roleId: assignment.role_id,
+    assignedAt: assignment.assigned_at,
+    role: assignment.roles,
+  };
 };
 
 /**
  * Assign role to user
  */
-export const assignRoleToUser = async (userId, roleId) => {
-  try {
-    const { data, error } = await supabase
-      .from("user_roles")
-      .insert({
-        user_id: userId,
-        role_id: roleId,
-      })
-      .select();
-
-    if (error) {
-      console.error("Error assigning role to user:", error);
-      return null;
-    }
-
-    return data?.[0];
-  } catch (error) {
-    console.error("Error in assignRoleToUser:", error);
-    return null;
+export const assignRoleToUser = async (userId, roleId, organizationId) => {
+  const tenantId = getRequiredOrganizationId({
+    organization_id: organizationId,
+  });
+  const currentRole = await getUserRoleWithDetails(userId, tenantId);
+  if (!currentRole) {
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", userId)
+      .eq("organization_id", tenantId)
+      .maybeSingle();
+    if (error) throw fromSupabaseError(error, "Failed to verify user.");
+    if (!profile) throw new NotFoundError("User not found.");
   }
+  const role = await getRoleById(roleId, tenantId);
+  if (!role) throw new NotFoundError("Role not found in this organization.");
+
+  const { error: deleteError } = await supabase
+    .from("user_roles")
+    .delete()
+    .eq("user_id", userId);
+  if (deleteError) {
+    throw fromSupabaseError(deleteError, "Failed to replace user role.");
+  }
+
+  const { data, error } = await supabase
+    .from("user_roles")
+    .insert({ user_id: userId, role_id: roleId })
+    .select()
+    .single();
+  if (error) throw fromSupabaseError(error, "Failed to assign user role.");
+  return data;
 };
 
 /**
  * Remove role from user
  */
-export const removeRoleFromUser = async (userId, roleId) => {
-  try {
-    const { error } = await supabase
-      .from("user_roles")
-      .delete()
-      .eq("user_id", userId)
-      .eq("role_id", roleId);
+export const removeRoleFromUser = async (userId, roleId, organizationId) => {
+  const tenantId = getRequiredOrganizationId({
+    organization_id: organizationId,
+  });
+  const assignment = await getUserRoleWithDetails(userId, tenantId);
+  if (!assignment) return false;
+  if (assignment.roleId !== roleId) return false;
 
-    if (error) {
-      console.error("Error removing role from user:", error);
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Error in removeRoleFromUser:", error);
-    return false;
-  }
+  const { error } = await supabase
+    .from("user_roles")
+    .delete()
+    .eq("user_id", userId)
+    .eq("role_id", roleId);
+  if (error) throw fromSupabaseError(error, "Failed to remove user role.");
+  return true;
 };
 
 /**
  * Fetch all roles from database
  */
-export const getAllRoles = async () => {
+export const getAllRoles = async (organizationId) => {
+  const tenantId = getRequiredOrganizationId({ organization_id: organizationId });
   try {
     const { data, error } = await supabase
       .from("roles")
       .select(roleSelectColumns)
+      .eq("organization_id", tenantId)
       .order("name");
 
     if (error) {
@@ -142,12 +172,14 @@ export const getAllRoles = async () => {
 /**
  * Fetch role by ID
  */
-export const getRoleById = async (roleId) => {
+export const getRoleById = async (roleId, organizationId) => {
+  const tenantId = getRequiredOrganizationId({ organization_id: organizationId });
   try {
     const { data, error } = await supabase
       .from("roles")
       .select(roleSelectColumns)
       .eq("id", roleId)
+      .eq("organization_id", tenantId)
       .maybeSingle();
 
     if (error) {
@@ -165,25 +197,22 @@ export const getRoleById = async (roleId) => {
 /**
  * Fetch role by name
  */
-export const getRoleByName = async (roleName) => {
-  const canonicalRoleName = normalizeRoleCode(roleName);
-  const lookupNames = new Set([
-    roleName,
-    String(roleName || "").trim(),
-    String(roleName || "").trim().toLowerCase(),
-    canonicalRoleName,
-    canonicalRoleName.replace(/_/g, " "),
-  ]);
+export const getRoleByName = async (roleName, organizationId) => {
+  const canonicalRoleName = resolveEnterpriseRole(roleName);
+  if (!canonicalRoleName) {
+    return null;
+  }
+  const tenantId = getRequiredOrganizationId({
+    organization_id: organizationId,
+  });
+  const lookupNames = getEnterpriseRoleAliases(canonicalRoleName);
 
   for (const lookupName of lookupNames) {
-    if (!lookupName) {
-      continue;
-    }
-
     const { data, error } = await supabase
       .from("roles")
       .select(roleSelectColumns)
       .eq("name", lookupName)
+      .eq("organization_id", tenantId)
       .maybeSingle();
 
     if (error) {
@@ -201,7 +230,8 @@ export const getRoleByName = async (roleName) => {
 /**
  * Update editable role metadata
  */
-export const updateRoleById = async (roleId, payload) => {
+export const updateRoleById = async (roleId, payload, organizationId) => {
+  const tenantId = getRequiredOrganizationId({ organization_id: organizationId });
   try {
     const updates = {
       ...(payload.name ? { name: payload.name } : {}),
@@ -214,6 +244,7 @@ export const updateRoleById = async (roleId, payload) => {
       .from("roles")
       .update(updates)
       .eq("id", roleId)
+      .eq("organization_id", tenantId)
       .select(roleSelectColumns)
       .maybeSingle();
 

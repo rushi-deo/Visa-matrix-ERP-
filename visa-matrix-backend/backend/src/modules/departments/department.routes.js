@@ -15,22 +15,22 @@ const router = Router();
 
 const paramsSchema = z.object({
   id: z.string().uuid(),
-});
+}).strict();
 
-const querySchema = z.object({
+export const querySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
-  search: z.string().optional(),
-});
+  search: z.string().max(120).optional(),
+}).strict();
 
-const bodySchema = z
+export const bodySchema = z
   .object({
     name: z.string().min(2).max(150),
     code: z.string().max(40).optional(),
     address: z.string().max(400).optional(),
     status: z.enum(["active", "inactive"]).optional(),
   })
-  .passthrough();
+  .strict();
 
 router.get(
   "/",

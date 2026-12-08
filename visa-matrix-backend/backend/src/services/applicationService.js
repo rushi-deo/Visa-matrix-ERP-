@@ -5,9 +5,22 @@ import {
   getTenantOrganizationScope,
 } from "../utils/tenantSecurity.js";
 import { getPaginationOptions, buildPaginationMeta } from "../utils/pagination.js";
-import { ForbiddenError, NotFoundError, fromSupabaseError } from "../core/errors.js";
+import {
+  AuthenticationError,
+  NotFoundError,
+  RequestValidationError,
+  fromSupabaseError,
+} from "../core/errors.js";
+import { loadApplicationRelationships } from "../modules/applications/application.repository.js";
 
 const APPLICATION_TABLE_CANDIDATES = ["application", "applications"];
+
+const requireApplicationContext = (authContext = {}) => {
+  if (typeof authContext.userId !== "string" || !authContext.userId.trim()) {
+    throw new AuthenticationError();
+  }
+  return getTenantOrganizationScope(authContext);
+};
 
 const COLUMN_KEY_MAP = {
   applicationStatus: "application_status",
@@ -90,17 +103,16 @@ const buildInsertError = (error, tableName) => {
 
 export const listApplications = async (queryParams = {}, authContext = {}) => {
   const pagination = getPaginationOptions(queryParams.page, queryParams.limit);
-  const organizationId = getTenantOrganizationScope(authContext);
+  const organizationId = requireApplicationContext(authContext);
   let query = supabase.from("applications").select("*", { count: "exact" });
-  query = organizationId
-    ? query.eq("organization_id", organizationId)
-    : query.not("organization_id", "is", null);
+  query = query.eq("organization_id", organizationId);
   if (queryParams.status) query = query.eq("status", queryParams.status);
   if (queryParams.application_status) query = query.eq("application_status", queryParams.application_status);
   query = query.order("created_at", { ascending: false }).range(pagination.from, pagination.to);
 
   const { data, error, count } = await query;
   if (error) throw fromSupabaseError(error, "Failed to list applications.");
+  await loadApplicationRelationships(data || [], organizationId);
   return {
     items: data || [],
     pagination: buildPaginationMeta(count || 0, pagination.page, pagination.limit),
@@ -108,31 +120,47 @@ export const listApplications = async (queryParams = {}, authContext = {}) => {
 };
 
 export const getApplicationById = async (id, authContext = {}) => {
-  const organizationId = getTenantOrganizationScope(authContext);
+  const organizationId = requireApplicationContext(authContext);
   let query = supabase.from("applications").select("*").eq("id", id);
-  query = organizationId
-    ? query.eq("organization_id", organizationId)
-    : query.not("organization_id", "is", null);
+  query = query.eq("organization_id", organizationId);
   const { data: application, error } = await query.maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to fetch application.");
   if (!application) throw new NotFoundError("Application not found.");
 
+  await loadApplicationRelationships([application], organizationId);
   return assertTenantAccess(application, authContext, "application");
 };
 
+const rejectClientOwnershipReferences = (payload = {}) => {
+  if (["organization_id", "organizationId"].some((field) => field in payload)) {
+    throw new RequestValidationError("Application organization is derived from the authenticated user.");
+  }
+  if ("application_id" in payload || "applicationId" in payload) {
+    throw new RequestValidationError("An application cannot reference another application.");
+  }
+  const unsupportedEmployeeFields = [
+    "owner_id",
+    "ownerId",
+    "employee_id",
+    "employeeId",
+    "assigned_employee",
+    "assignedEmployee",
+    "assignedAgentId",
+  ];
+  if (unsupportedEmployeeFields.some((field) => field in payload)) {
+    throw new RequestValidationError("Use assigned_to or assignedTo for an employee assignment.");
+  }
+};
+
 export const createApplication = async (payload, authContext = {}) => {
+  requireApplicationContext(authContext);
+  rejectClientOwnershipReferences(payload);
   const data = mapApplicationPayload(applyTenantToPayload(payload, authContext));
 
-  if (data.customer_id) {
-    const { data: customer, error } = await supabase
-      .from("customers")
-      .select("id, organization_id")
-      .eq("id", data.customer_id)
-      .eq("organization_id", data.organization_id)
-      .maybeSingle();
-    if (error) throw fromSupabaseError(error, "Failed to validate application customer.");
-    if (!customer) throw new ForbiddenError("Application customer must belong to the same organization.");
+  if (!data.customer_id) {
+    throw new RequestValidationError("customer_id is required for every application.");
   }
+  await loadApplicationRelationships([data], data.organization_id);
 
   let lastError = null;
 
@@ -159,26 +187,21 @@ export const createApplication = async (payload, authContext = {}) => {
 };
 
 export const updateApplication = async (id, payload, authContext = {}) => {
+  requireApplicationContext(authContext);
+  rejectClientOwnershipReferences(payload);
   const application = await getApplicationById(id, authContext);
   assertTenantAccess(application, authContext, "application");
   const data = mapApplicationPayload(applyTenantToPayload({
     ...payload,
     organization_id: application.organization_id,
   }, authContext));
-  if (data.customer_id) {
-    const { data: customer, error } = await supabase
-      .from("customers")
-      .select("id, organization_id")
-      .eq("id", data.customer_id)
-      .eq("organization_id", application.organization_id)
-      .maybeSingle();
-    if (error) throw fromSupabaseError(error, "Failed to validate application customer.");
-    if (!customer) throw new ForbiddenError("Application customer must belong to the same organization.");
+  const next = { ...application, ...data };
+  if (!next.customer_id) {
+    throw new RequestValidationError("customer_id is required for every application.");
   }
+  await loadApplicationRelationships([next], application.organization_id);
   let query = supabase.from("applications").update(data).eq("id", id);
-  query = application.organization_id
-    ? query.eq("organization_id", application.organization_id)
-    : query.not("organization_id", "is", null);
+  query = query.eq("organization_id", application.organization_id);
   const { data: updated, error } = await query.select("*").maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to update application.");
   if (!updated) throw new NotFoundError("Application not found.");
@@ -186,14 +209,13 @@ export const updateApplication = async (id, payload, authContext = {}) => {
 };
 
 export const deleteApplication = async (id, authContext = {}) => {
+  requireApplicationContext(authContext);
   const application = await getApplicationById(id, authContext);
 
   assertTenantAccess(application, authContext, "application");
 
   let query = supabase.from("applications").delete().eq("id", id);
-  query = application.organization_id
-    ? query.eq("organization_id", application.organization_id)
-    : query.not("organization_id", "is", null);
+  query = query.eq("organization_id", application.organization_id);
   const { data: deletedApplication, error } = await query.select("id").maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to delete application.");
   if (!deletedApplication) throw new NotFoundError("Application not found.");

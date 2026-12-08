@@ -3,6 +3,11 @@
 **Status: REVIEW PACKAGE ONLY — no executable DDL is included.**
 **Target:** staging project `rsvlxzespfidejaqisng`.
 
+The current uniquely versioned review order is in
+[`../staging-baseline-review/BASELINE_MIGRATION_PLAN.md`](../staging-baseline-review/BASELINE_MIGRATION_PLAN.md).
+This file remains historical dependency evidence only; it is not a second
+migration package and does not supersede that plan.
+
 The staging owner reports that there are no tables in `public`, no ERP business
 tables in other application schemas, no ERP migration-history table visible,
 and Supabase infrastructure tables are present. This narrows the target to a
@@ -19,18 +24,18 @@ shapes, and the auth/RBAC histories disagree about identity and scope. The
 evidence-backed application contract is therefore a set of confirmed
 relationships and unresolved alternatives, not an executable schema:
 
-- Supabase `auth.users` is the authentication authority used by current
-  authentication code. The backend RBAC path reads `profiles`, `user_roles`,
-  `roles`, `role_permissions`, and `permissions`. Existing migrations disagree
-  whether `profiles.id` is an Auth user ID or an independently generated ID,
-  and whether roles/permissions are global or organization-scoped.
+- Supabase `auth.users` is the authentication authority, and the approved
+  contract selects `profiles.id = auth.users.id`, organization-scoped roles,
+  global permissions, and role-only employee permissions. Historical
+  migrations remain conflicting evidence and are not executable as-is.
 - Organizations are intended tenant roots; profile-to-organization membership
   and initial organization/admin provisioning still need an approved contract.
 - `form_configs` is the canonical dynamic-form table. Do not introduce
   `form_schemas`.
-- Frontend code uses `leads`; backend repositories use `new_applications`.
-  Neither table can be selected as the sole canonical persistence contract
-  without an API compatibility decision.
+- Historical DDL creates `leads`; no reviewed migration creates
+  `new_applications`. The mounted API expects numeric IDs and fields not
+  represented by the UUID-backed `leads` DDL; lead persistence remains
+  disabled pending an approved compatibility contract.
 - Applications, customers, catalogs, finance, events, workflows, and document
   metadata each have incompatible or incomplete definitions in migration
   history and active callers. `visa_fees_import` has no authoritative

@@ -2,6 +2,32 @@
 
 **Status:** Local source review completed for key auth/NEXUS paths; actual database state and all role workflows remain unverified.
 
+## Latest repository-only remediation addendum
+
+- The selected authorization source is `profiles` → tenant-scoped
+  `user_roles` → `role_permissions`; profile role fields and
+  `employee_permissions` do not expand authorization.
+- `counselor`, `operations`, and `accountant` now map to the approved
+  `visa_consultant`, `operations_manager`, and `finance` role keys.
+- Organization context is mandatory, including for tenant-local Admin and
+  Super Admin roles; no role-name-only cross-tenant bypass remains.
+- Application/customer service paths now use authenticated backend APIs.
+  Remaining frontend direct Supabase references include country and published
+  form-config reads plus HR repositories that query employee, salary, role,
+  and permission tables through the anon client. HR repositories also fall
+  back to seeded in-memory records when Supabase operations return `null`;
+  this path needs a separate tenant/auth remediation before staging.
+- Finance request fields are explicitly allowlisted; communication recipient
+  lookup and parent relationships are tenant-checked; document upload
+  metadata failures trigger object cleanup. These are local code/test results,
+  not proof of effective RLS or Storage policy.
+
+The latest backend/frontend test, lint, typecheck/build and migration static
+check results are in [TEST_RESULTS.md](./TEST_RESULTS.md). This addendum does
+not change the release gate below: staging identity, database grants/RLS,
+private Storage behavior, platform-wide authorization, and recovery remain
+unverified.
+
 ## Authentication and authorization evidence
 
 - The primary backend JWT authentication path resolves an access profile rather than trusting role/permission/organization claims alone.
