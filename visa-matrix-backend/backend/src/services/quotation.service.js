@@ -1,12 +1,9 @@
-import supabase from "../config/supabase.js";
 import logger from "../core/logger.js";
-import {
-  AppError,
-  NotFoundError,
-  RequestValidationError,
-  fromSupabaseError,
-} from "../core/errors.js";
-import { assertTenantAccess, getTenantOrganizationScope } from "../utils/tenantSecurity.js";
+import { AppError, NotFoundError, RequestValidationError } from "../core/errors.js";
+import { getApplicationForPricing } from "../modules/applications/application.service.js";
+import { createQuotation as insertQuotation } from "../modules/Quotation/quotation.repository.js";
+import { listVisaFeeImports } from "../modules/visaFees/visaFees.repository.js";
+import { getTenantOrganizationScope } from "../utils/tenantSecurity.js";
 
 const normalizeTextValue = (value) => String(value ?? "").trim();
 const normalizeLookupValue = (value) => normalizeTextValue(value).toLowerCase();
@@ -14,27 +11,6 @@ const normalizeLookupValue = (value) => normalizeTextValue(value).toLowerCase();
 const toNumberValue = (value) => {
   const numericValue = Number(String(value || "0").replace(/,/g, ""));
   return Number.isFinite(numericValue) ? numericValue : 0;
-};
-
-const fetchApplicationRecord = async (applicationId, organizationId = null) => {
-  let request = supabase
-    .from("applications")
-    .select("*, countries(name), visa_types(name)")
-    .eq("id", applicationId);
-  request = organizationId
-    ? request.eq("organization_id", organizationId)
-    : request.not("organization_id", "is", null);
-  const { data, error } = await request.maybeSingle();
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to fetch application for quotation.");
-  }
-
-  if (!data) {
-    throw new NotFoundError("Application not found.");
-  }
-
-  return data;
 };
 
 const resolveApplicationPricingFields = (application) => {
@@ -64,15 +40,7 @@ const resolveApplicationPricingFields = (application) => {
   };
 };
 
-const fetchVisaFeeRows = async () => {
-  const { data, error } = await supabase.from("visa_fees_import").select("*");
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to fetch visa fee import data.");
-  }
-
-  return Array.isArray(data) ? data : [];
-};
+const fetchVisaFeeRows = (organizationId) => listVisaFeeImports(organizationId);
 
 const findMatchingVisaFee = (rows, cleanedCountryName, cleanedVisaType) => {
   const matchedRow =
@@ -109,30 +77,15 @@ const findMatchingVisaFee = (rows, cleanedCountryName, cleanedVisaType) => {
   return matchedRow;
 };
 
-const insertQuotationRecord = async (payload) => {
-  const { data, error } = await supabase
-    .from("quotations")
-    .insert(payload)
-    .select("*")
-    .single();
-
-  if (error) {
-    throw fromSupabaseError(error, "Failed to create quotation.");
-  }
-
-  return data;
-};
+const insertQuotationRecord = (payload) => insertQuotation(payload);
 
 export const generateQuotation = async (applicationId, authContext = {}) => {
   if (!normalizeTextValue(applicationId)) {
     throw new RequestValidationError("applicationId is required.");
   }
 
-  const application = await fetchApplicationRecord(
-    applicationId,
-    getTenantOrganizationScope(authContext),
-  );
-  assertTenantAccess(application, authContext, "application");
+  const organizationId = getTenantOrganizationScope(authContext);
+  const application = await getApplicationForPricing(applicationId, authContext);
   const { countryName, visaType } = resolveApplicationPricingFields(application);
   const cleanedCountryName = normalizeLookupValue(countryName);
   const cleanedVisaType = normalizeLookupValue(visaType);
@@ -147,7 +100,7 @@ export const generateQuotation = async (applicationId, authContext = {}) => {
     application_id: applicationId,
   });
 
-  const visaFeeRows = await fetchVisaFeeRows();
+  const visaFeeRows = await fetchVisaFeeRows(organizationId);
   const matchedRow = findMatchingVisaFee(
     visaFeeRows,
     cleanedCountryName,

@@ -11,9 +11,14 @@ import {
   assertTenantAccess,
   getTenantOrganizationScope,
 } from "../../utils/tenantSecurity.js";
-import { ForbiddenError } from "../../core/errors.js";
+import {
+  ForbiddenError,
+  NotFoundError,
+  RequestValidationError,
+} from "../../core/errors.js";
 import { getApplication } from "../applications/application.service.js";
 import { getCustomer } from "../customers/customer.service.js";
+import { getVisaFeeImport } from "../visaFees/visaFees.repository.js";
 
 const INVOICE_FIELDS = [
   "application_id",
@@ -25,6 +30,13 @@ const INVOICE_FIELDS = [
   "status",
   "due_date",
   "paid_at",
+  "country",
+  "visa_type",
+  "govt_fee",
+  "service_fee",
+  "consultation_fee",
+  "gst_percent",
+  "gst_amount",
 ];
 
 const pickInvoiceFields = (payload = {}) =>
@@ -45,7 +57,7 @@ const assertInvoiceParentOwnership = async (invoice, authContext) => {
   }
   if (invoice.customer_id) {
     customer = await getCustomer(invoice.customer_id, authContext);
-    if (parentOrganizationId && parentOrganizationId !== customer.organization_id) {
+    if (parentOrganizationId && String(parentOrganizationId) !== String(customer.organization_id)) {
       throw new ForbiddenError("Invoice customer and application ownership do not match.");
     }
     parentOrganizationId = customer.organization_id;
@@ -57,7 +69,7 @@ const assertInvoiceParentOwnership = async (invoice, authContext) => {
   ) {
     throw new ForbiddenError("Invoice customer must match its application customer.");
   }
-  if (parentOrganizationId && parentOrganizationId !== invoice.organization_id) {
+  if (parentOrganizationId && String(parentOrganizationId) !== String(invoice.organization_id)) {
     throw new ForbiddenError("Invoice organization does not match its parent record.");
   }
   return invoice;
@@ -80,20 +92,24 @@ export const getInvoice = async (id, authContext = {}) => {
 };
 
 export const createInvoiceRecord = async (payload, authContext = {}) => {
+  if (Object.hasOwn(payload || {}, "organization_id") || Object.hasOwn(payload || {}, "organizationId")) {
+    throw new RequestValidationError("Organization ownership is assigned by the server.");
+  }
   const invoicePayload = pickInvoiceFields(payload);
-  let organizationId;
+  const organizationId = getTenantOrganizationScope(authContext);
   let application = null;
   let customer = null;
   if (invoicePayload.application_id) {
     application = await getApplication(invoicePayload.application_id, authContext);
-    organizationId = application.organization_id;
+    if (String(application.organization_id) !== String(organizationId)) {
+      throw new ForbiddenError("Invoice application must belong to the user organization.");
+    }
   }
   if (invoicePayload.customer_id) {
     customer = await getCustomer(invoicePayload.customer_id, authContext);
-    if (organizationId && organizationId !== customer.organization_id) {
+    if (String(customer.organization_id) !== String(organizationId)) {
       throw new ForbiddenError("Invoice customer belongs to another organization.");
     }
-    organizationId = customer.organization_id;
   }
   if (
     application &&
@@ -104,11 +120,14 @@ export const createInvoiceRecord = async (payload, authContext = {}) => {
   }
   return createInvoice(applyTenantToPayload({
     ...invoicePayload,
-    ...(organizationId ? { organization_id: organizationId } : {}),
+    organization_id: organizationId,
   }, authContext));
 };
 
 export const updateInvoiceRecord = async (id, payload, authContext = {}) => {
+  if (Object.hasOwn(payload || {}, "organization_id") || Object.hasOwn(payload || {}, "organizationId")) {
+    throw new RequestValidationError("Organization ownership is assigned by the server.");
+  }
   const invoicePayload = pickInvoiceFields(payload);
   const organizationId = getTenantOrganizationScope(authContext);
   const current = await getInvoiceById(id, organizationId);
@@ -142,4 +161,38 @@ export const deleteInvoiceRecord = async (id, authContext = {}) => {
   const current = await getInvoiceById(id, organizationId);
   await assertInvoiceParentOwnership(current, authContext);
   return deleteInvoice(id, organizationId);
+};
+
+export const generatePricedInvoiceRecord = async (
+  { country, visaType },
+  authContext = {},
+) => {
+  const fee = await getVisaFeeImport(
+    getTenantOrganizationScope(authContext),
+    country,
+    visaType,
+  );
+  if (!fee) throw new NotFoundError("Pricing not found");
+
+  const govtFee = Number(String(fee.govt_fee ?? 0).replace(/,/g, "").trim()) || 0;
+  const serviceFee = Number(String(fee.service_fee ?? 0).replace(/,/g, "").trim()) || 0;
+  const consultationFee = Number(fee.consultation_fee ?? 0) || 0;
+  const gstPercent = Number(String(fee.gst_percentage ?? 0).replace(/%/g, "").trim()) || 0;
+  const baseTotal = govtFee + serviceFee + consultationFee;
+  const gstAmount = (baseTotal * gstPercent) / 100;
+  const totalAmount = baseTotal + gstAmount;
+
+  return createInvoiceRecord({
+    country,
+    visa_type: visaType,
+    govt_fee: govtFee,
+    service_fee: serviceFee,
+    consultation_fee: consultationFee,
+    gst_percent: gstPercent,
+    gst_amount: gstAmount,
+    subtotal: baseTotal,
+    tax_amount: gstAmount,
+    total_amount: totalAmount,
+    status: "generated",
+  }, authContext);
 };

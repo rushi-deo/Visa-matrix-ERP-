@@ -16,6 +16,7 @@ import {
   deleteApplicationById,
   deleteApplication,
   getApplicationById,
+  getApplicationForPricing as getApplicationForPricingRecord,
   listApplications,
   updateApplication,
   assertApplicationEmployee,
@@ -60,6 +61,12 @@ export const getApplication = async (id, authContext = {}) => {
     id,
     organizationId,
   );
+  return assertTenantAccess(application, authContext, "application");
+};
+
+export const getApplicationForPricing = async (id, authContext = {}) => {
+  const { organizationId } = requireApplicationContext(authContext);
+  const application = await getApplicationForPricingRecord(id, organizationId);
   return assertTenantAccess(application, authContext, "application");
 };
 

@@ -5,7 +5,7 @@ import {
   listMessages,
   updateMessage,
 } from "./communication.repository.js";
-import { ForbiddenError } from "../../core/errors.js";
+import { ForbiddenError, RequestValidationError } from "../../core/errors.js";
 import { assertTenantAccess, getTenantOrganizationScope } from "../../utils/tenantSecurity.js";
 import { getApplicationById } from "../applications/application.repository.js";
 import { getCustomerById } from "../customers/customer.repository.js";
@@ -43,6 +43,22 @@ const pickMessageFields = (payload = {}) =>
       .filter((field) => Object.hasOwn(payload, field))
       .map((field) => [field, payload[field]]),
   );
+
+const validateMessagePayload = (payload) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new RequestValidationError("Message payload must be an object.");
+  }
+
+  const unknownFields = Object.keys(payload).filter(
+    (field) => !MESSAGE_FIELDS.includes(field),
+  );
+  if (unknownFields.length) {
+    throw new RequestValidationError(
+      "Message payload contains unsupported or server-owned fields.",
+      { fields: unknownFields },
+    );
+  }
+};
 
 const toMessageDatabasePayload = async (payload, organizationId) => {
   const { body, recipient_email: recipientEmail, ...databasePayload } = payload;
@@ -117,6 +133,7 @@ const verifyMessage = async (message, organizationId, authContext) => {
 
 export const getMessages = async (query = {}, authContext = {}) => {
   const organizationId = requireOrganizationId(authContext);
+  requireActorId(authContext);
   const result = await listMessages(query, organizationId);
   const items = await Promise.all(
     (result.items || []).map((message) =>
@@ -128,12 +145,14 @@ export const getMessages = async (query = {}, authContext = {}) => {
 
 export const getMessage = async (id, authContext = {}) => {
   const organizationId = requireOrganizationId(authContext);
+  requireActorId(authContext);
   const message = await getMessageById(id, organizationId);
   return verifyMessage(message, organizationId, authContext);
 };
 
 export const createMessageRecord = async (payload = {}, authContext = {}) => {
   const organizationId = requireOrganizationId(authContext);
+  validateMessagePayload(payload);
   const messagePayload = pickMessageFields(payload);
   const databasePayload = await toMessageDatabasePayload(
     messagePayload,
@@ -153,6 +172,8 @@ export const createMessageRecord = async (payload = {}, authContext = {}) => {
 
 export const updateMessageRecord = async (id, payload = {}, authContext = {}) => {
   const organizationId = requireOrganizationId(authContext);
+  requireActorId(authContext);
+  validateMessagePayload(payload);
   const currentMessage = await getMessageById(id, organizationId);
   await verifyMessage(currentMessage, organizationId, authContext);
 
@@ -166,6 +187,14 @@ export const updateMessageRecord = async (id, payload = {}, authContext = {}) =>
       : currentMessage.customer_id,
   };
   await verifyMessageParents(candidateParents, organizationId, authContext);
+  if (
+    String(candidateParents.application_id || "") !==
+      String(currentMessage.application_id || "") ||
+    String(candidateParents.customer_id || "") !==
+      String(currentMessage.customer_id || "")
+  ) {
+    throw new ForbiddenError("Message parent links cannot be reassigned.");
+  }
   const databasePayload = await toMessageDatabasePayload(
     messagePayload,
     organizationId,
@@ -173,10 +202,7 @@ export const updateMessageRecord = async (id, payload = {}, authContext = {}) =>
 
   const updated = await updateMessage(
     id,
-    {
-      ...databasePayload,
-      organization_id: organizationId,
-    },
+    databasePayload,
     organizationId,
   );
   return verifyMessage(updated, organizationId, authContext);

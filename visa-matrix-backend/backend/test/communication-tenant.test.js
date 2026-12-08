@@ -8,23 +8,36 @@ const tenantA = {
   userId: "agent-a",
 };
 
+const applicationA = "11111111-1111-4111-8111-111111111111";
+const applicationUnlinked = "11111111-1111-4111-8111-111111111113";
+const applicationB = "11111111-1111-4111-8111-111111111112";
+const customerA = "22222222-2222-4222-8222-222222222221";
+const customerA2 = "22222222-2222-4222-8222-222222222222";
+const customerB = "22222222-2222-4222-8222-222222222223";
+
 const parentRows = {
   applications: [
-    { id: "application-a", organization_id: "organization-a", customer_id: "customer-a" },
-    { id: "application-unlinked", organization_id: "organization-a", customer_id: null },
-    { id: "application-b", organization_id: "organization-b", customer_id: "customer-b" },
+    { id: applicationA, organization_id: "organization-a", customer_id: customerA },
+    { id: applicationUnlinked, organization_id: "organization-a", customer_id: null },
+    { id: applicationB, organization_id: "organization-b", customer_id: customerB },
   ],
   customers: [
-    { id: "customer-a", organization_id: "organization-a" },
-    { id: "customer-a2", organization_id: "organization-a" },
-    { id: "customer-b", organization_id: "organization-b" },
+    { id: customerA, organization_id: "organization-a" },
+    { id: customerA2, organization_id: "organization-a" },
+    { id: customerB, organization_id: "organization-b" },
   ],
 };
 
 const matchesFilters = (row, searchParams) =>
   [...searchParams.entries()].every(([key, value]) => {
-    if (!value.startsWith("eq.")) return true;
-    return String(row[key]) === value.slice(3);
+    if (value.startsWith("eq.")) {
+      return String(row[key]) === value.slice(3);
+    }
+    if (value.startsWith("in.")) {
+      const values = value.slice(4, -1).split(",").map((item) => item.replace(/^"|"$/g, ""));
+      return values.includes(String(row[key]));
+    }
+    return true;
   });
 
 const sendJson = (response, statusCode, payload, headers = {}) => {
@@ -40,16 +53,16 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     {
       id: "message-a",
       organization_id: "organization-a",
-      application_id: "application-a",
-      customer_id: "customer-a",
+      application_id: applicationA,
+      customer_id: customerA,
       content: "Tenant A message",
       status: "queued",
     },
     {
       id: "message-b",
       organization_id: "organization-b",
-      application_id: "application-b",
-      customer_id: "customer-b",
+      application_id: applicationB,
+      customer_id: customerB,
       content: "Tenant B message",
       status: "queued",
     },
@@ -92,7 +105,9 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
       const matched = rows.filter((row) =>
         matchesFilters(row, requestUrl.searchParams),
       );
-      const isSingleRecordRead = requestUrl.searchParams.has("id");
+      const isSingleRecordRead = requestUrl.searchParams
+        .get("id")
+        ?.startsWith("eq.");
       sendJson(
         response,
         200,
@@ -193,6 +208,42 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
       routes.messageUpdateBodySchema.safeParse({ organization_id: "organization-b" }).success,
       false,
     );
+    assert.equal(
+      routes.messageCreateBodySchema.safeParse({ ...validCreate, sender_id: tenantA.userId }).success,
+      false,
+    );
+    assert.equal(
+      routes.messageUpdateBodySchema.safeParse({ content: "Updated", unexpected: true }).success,
+      false,
+    );
+    assert.equal(
+      routes.messageCreateBodySchema.safeParse({ applicationId: validCreate.application_id, content: "Hello" }).success,
+      false,
+    );
+    assert.equal(
+      routes.messageQuerySchema.safeParse({ organization_id: "organization-b" }).success,
+      false,
+    );
+    assert.equal(
+      routes.messageQuerySchema.safeParse({ page: 1, unknown: "field" }).success,
+      false,
+    );
+  });
+
+  await t.test("service rejects client ownership and unknown fields", async () => {
+    resetRequests();
+    await assert.rejects(
+      service.createMessageRecord(
+        { application_id: applicationA, content: "Blocked", organization_id: "organization-a" },
+        tenantA,
+      ),
+      { statusCode: 400 },
+    );
+    await assert.rejects(
+      service.updateMessageRecord("message-a", { content: "Updated", sender_id: "forged" }, tenantA),
+      { statusCode: 400 },
+    );
+    assert.equal(requests.some((entry) => entry.method === "POST" || entry.method === "PATCH"), false);
   });
 
   await t.test("missing tenant context and missing parents fail before writes", async () => {
@@ -212,13 +263,35 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     assert.equal(requests.length, 0);
   });
 
+  await t.test("reads and updates require authenticated actor identity", async () => {
+    resetRequests();
+    const tenantWithoutActor = { organization_id: "organization-a", role: "agent" };
+    await assert.rejects(service.getMessages({}, tenantWithoutActor), { statusCode: 403 });
+    await assert.rejects(service.getMessage("message-a", tenantWithoutActor), { statusCode: 403 });
+    await assert.rejects(
+      service.updateMessageRecord("message-a", { content: "Blocked" }, tenantWithoutActor),
+      { statusCode: 403 },
+    );
+    assert.equal(requests.length, 0);
+  });
+
   await t.test("create derives organization ownership from req.auth context", async () => {
     resetRequests();
+    await assert.rejects(
+      service.createMessageRecord(
+        {
+          application_id: applicationA,
+          body: "Forged organization",
+          organization_id: "organization-b",
+        },
+        tenantA,
+      ),
+      { statusCode: 400 },
+    );
     const created = await service.createMessageRecord(
       {
-        application_id: "application-a",
+        application_id: applicationA,
         body: "Created for tenant A",
-        organization_id: "organization-b",
       },
       tenantA,
     );
@@ -226,7 +299,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     const insert = requests.find((entry) => entry.method === "POST");
     assert.equal(created.organization_id, "organization-a");
     assert.equal(insert.body.organization_id, "organization-a");
-    assert.equal(insert.body.application_id, "application-a");
+    assert.equal(insert.body.application_id, applicationA);
     assert.equal(insert.body.content, "Created for tenant A");
     assert.equal(insert.body.sender_id, tenantA.userId);
     assert.ok(requests.some((entry) =>
@@ -239,7 +312,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     resetRequests();
     const created = await service.createMessageRecord(
       {
-        application_id: "application-a",
+        application_id: applicationA,
         content: "Tenant-scoped recipient",
         recipient_email: "recipient-a@example.test",
       },
@@ -253,7 +326,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     await assert.rejects(
       service.createMessageRecord(
         {
-          application_id: "application-a",
+          application_id: applicationA,
           content: "Cross-tenant recipient",
           recipient_email: "recipient-b@example.test",
         },
@@ -267,12 +340,12 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
   await t.test("create rejects foreign application and mismatched foreign customer parents", async () => {
     resetRequests();
     await assert.rejects(
-      service.createMessageRecord({ application_id: "application-b", content: "Blocked" }, tenantA),
+      service.createMessageRecord({ application_id: applicationB, content: "Blocked" }, tenantA),
       { statusCode: 404 },
     );
     await assert.rejects(
       service.createMessageRecord(
-        { application_id: "application-a", customer_id: "customer-b", content: "Blocked" },
+        { application_id: applicationA, customer_id: customerB, content: "Blocked" },
         tenantA,
       ),
       { statusCode: 404 },
@@ -288,7 +361,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     resetRequests();
     await assert.rejects(
       service.createMessageRecord(
-        { application_id: "application-a", customer_id: "customer-a2", content: "Blocked" },
+        { application_id: applicationA, customer_id: customerA2, content: "Blocked" },
         tenantA,
       ),
       { statusCode: 403 },
@@ -300,7 +373,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     resetRequests();
     await assert.rejects(
       service.createMessageRecord(
-        { application_id: "application-unlinked", customer_id: "customer-a", content: "Blocked" },
+        { application_id: applicationUnlinked, customer_id: customerA, content: "Blocked" },
         tenantA,
       ),
       { statusCode: 403 },
@@ -330,15 +403,26 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
   await t.test("updates reject cross-tenant relinking and scope successful writes", async () => {
     resetRequests();
     await assert.rejects(
-      service.updateMessageRecord("message-a", { application_id: "application-b" }, tenantA),
+      service.updateMessageRecord("message-a", { application_id: applicationB }, tenantA),
       { statusCode: 404 },
+    );
+    assert.equal(requests.some((entry) => entry.method === "PATCH"), false);
+
+    resetRequests();
+    await assert.rejects(
+      service.updateMessageRecord(
+        "message-a",
+        { customer_id: customerA2 },
+        tenantA,
+      ),
+      { statusCode: 403 },
     );
     assert.equal(requests.some((entry) => entry.method === "PATCH"), false);
 
     resetRequests();
     const updated = await service.updateMessageRecord(
       "message-a",
-      { content: "Updated by tenant A", organization_id: "organization-b" },
+      { content: "Updated by tenant A" },
       tenantA,
     );
     const update = requests.find((entry) => entry.method === "PATCH");
@@ -382,7 +466,7 @@ test("Communications enforces authenticated tenant ownership", async (t) => {
     assert.equal(getResponse.body.data.id, "message-a");
 
     const createResponse = await invokeController(controllers.createMessageController, {
-      body: { application_id: "application-a", content: "Controller create" },
+      body: { application_id: applicationA, content: "Controller create" },
       auth: tenantA,
     });
     assert.equal(createResponse.statusCode, 201);

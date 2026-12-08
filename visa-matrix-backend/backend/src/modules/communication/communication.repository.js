@@ -19,12 +19,11 @@ const requireOrganizationId = (organizationId) => {
   return organizationId;
 };
 
-const withoutOrganizationInput = (payload = {}) =>
-  Object.fromEntries(
-    Object.entries(payload).filter(
-      ([field]) => field !== "organization_id" && field !== "organizationId",
-    ),
-  );
+const rejectOrganizationInput = (payload = {}) => {
+  if (Object.hasOwn(payload, "organization_id") || Object.hasOwn(payload, "organizationId")) {
+    throw new RequestValidationError("Message organization is assigned by the server.");
+  }
+};
 
 export const listMessages = (query = {}, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
@@ -40,7 +39,7 @@ export const listMessages = (query = {}, organizationId) => {
       organization_id: tenantId,
     },
     searchTerm: query.search,
-    searchColumns: ["subject", "content", "body"],
+    searchColumns: ["subject", "content"],
   });
 };
 
@@ -85,8 +84,9 @@ export const getMessageRecipientByEmail = async (email, organizationId) => {
 
 export const createMessage = (payload, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  rejectOrganizationInput(payload);
   return communicationCrudRepository.create({
-    ...withoutOrganizationInput(payload),
+    ...payload,
     organization_id: tenantId,
   });
 };
@@ -96,10 +96,11 @@ export const updateMessage = async (id, payload, organizationId) => {
   if (!payload || Object.keys(payload).length === 0) {
     throw new RequestValidationError("Message update fields are required.");
   }
+  rejectOrganizationInput(payload);
 
   const { data, error } = await supabase
     .from("messages")
-    .update({ ...withoutOrganizationInput(payload), organization_id: tenantId })
+    .update({ ...payload, organization_id: tenantId })
     .eq("id", id)
     .eq("organization_id", tenantId)
     .select("*")

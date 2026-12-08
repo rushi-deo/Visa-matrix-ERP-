@@ -79,7 +79,12 @@ export const recordAuditLog = async ({
     resourceType: entityType,
     resourceId: entityId,
     organizationId,
-    context: { user: { userId: actorId } },
+    context: {
+      user: {
+        userId: actorId,
+        organization_id: organizationId,
+      },
+    },
     before,
     after,
     metadata: { source: "application" },

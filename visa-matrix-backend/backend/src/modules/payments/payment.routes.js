@@ -26,8 +26,7 @@ const querySchema = z.object({
 
 export const paymentCreateBodySchema = z
   .object({
-    application_id: z.string().uuid(),
-    invoice_number: z.string().optional(),
+    invoice_id: z.string().uuid(),
     amount: z.coerce.number().positive(),
     currency: z.string().min(3).max(10),
     payment_status: z.enum(["pending", "paid", "failed"]).optional(),

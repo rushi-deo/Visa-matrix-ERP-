@@ -5,6 +5,11 @@ import {
   invoiceUpdateBodySchema,
 } from "../src/modules/invoices/invoice.routes.js";
 import { paymentCreateBodySchema } from "../src/modules/payments/payment.routes.js";
+import { legacyPaymentCreateBodySchema } from "../src/routes/payment.routes.js";
+import {
+  quotationCreateBodySchema,
+  quotationUpdateBodySchema,
+} from "../src/modules/Quotation/quotation.routes.js";
 import { applicationBodySchema } from "../src/modules/applications/application.routes.js";
 
 test("invoice creation preserves the current frontend request and rejects mass assignment", () => {
@@ -14,6 +19,7 @@ test("invoice creation preserves the current frontend request and rejects mass a
       amount: 125,
       status: "unpaid",
       notes: "Invoice note",
+      customer_id: "11111111-1111-4111-8111-111111111111",
     }).success,
     true,
   );
@@ -25,6 +31,13 @@ test("invoice creation preserves the current frontend request and rejects mass a
     false,
   );
   assert.equal(invoiceCreateBodySchema.safeParse({ amount: -1 }).success, false);
+  assert.equal(
+    invoiceCreateBodySchema.safeParse({
+      amount: 125,
+      application_id: "22222222-2222-4222-8222-222222222222",
+    }).success,
+    true,
+  );
 });
 
 test("invoice updates accept only evidenced invoice fields", () => {
@@ -48,8 +61,7 @@ test("invoice updates accept only evidenced invoice fields", () => {
 
 test("payment creation rejects fields outside the current API and database contract", () => {
   const validPayment = {
-    application_id: "11111111-1111-4111-8111-111111111111",
-    invoice_number: "INV-001",
+    invoice_id: "11111111-1111-4111-8111-111111111111",
     amount: 125,
     currency: "USD",
     payment_status: "pending",
@@ -69,6 +81,49 @@ test("payment creation rejects fields outside the current API and database contr
       is_admin: true,
     }).success,
     false,
+  );
+  assert.equal(
+    paymentCreateBodySchema.safeParse({
+      ...validPayment,
+      application_id: "22222222-2222-4222-8222-222222222222",
+    }).success,
+    false,
+  );
+  assert.equal(paymentCreateBodySchema.safeParse({ amount: 125, currency: "USD" }).success, false);
+  assert.equal(
+    legacyPaymentCreateBodySchema.safeParse({
+      invoiceId: "11111111-1111-4111-8111-111111111111",
+      payment_method: "bank_transfer",
+    }).success,
+    true,
+  );
+  assert.equal(
+    legacyPaymentCreateBodySchema.safeParse({
+      invoiceId: "11111111-1111-4111-8111-111111111111",
+      payment_method: "bank_transfer",
+      organization_id: "foreign-organization",
+    }).success,
+    false,
+  );
+});
+
+test("quotation writes reject client ownership and unknown fields", () => {
+  const validQuotation = {
+    application_id: "11111111-1111-4111-8111-111111111111",
+    customer_id: "22222222-2222-4222-8222-222222222222",
+    total_amount: 125,
+  };
+  assert.equal(quotationCreateBodySchema.safeParse(validQuotation).success, true);
+  assert.equal(
+    quotationCreateBodySchema.safeParse({
+      ...validQuotation,
+      organization_id: "foreign-organization",
+    }).success,
+    false,
+  );
+  assert.equal(
+    quotationUpdateBodySchema.safeParse({ customer_id: null }).success,
+    true,
   );
 });
 

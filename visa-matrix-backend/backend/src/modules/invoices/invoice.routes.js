@@ -15,6 +15,7 @@
 
 const invoiceIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
 export const invoiceCreateBodySchema = z.object({
+  application_id: z.string().uuid().optional(),
   customer_id: z.string().uuid().optional(),
   customer_name: z.string().trim().min(1).optional(),
   amount: z.coerce.number().finite().positive(),

@@ -1,4 +1,5 @@
 import supabase from "../config/supabase.js";
+import { recordAuditEvent } from "../core/audit.js";
 import { ForbiddenError, NotFoundError } from "../core/errors.js";
 import { hasRoleAccess, normalizeEnterpriseRole } from "../config/rbac.js";
 import {
@@ -447,14 +448,19 @@ export async function getEmployeePermissions(actor, employeeId) {
 async function logAudit(actor, action, resourceId, oldValues, newValues) {
   const organizationId = getRequiredOrganizationId(actor);
   const actorId = requireActorId(actor);
-  await supabase.from("audit_logs").insert([{
-    organization_id: organizationId,
-    user_id: actorId,
+  await recordAuditEvent({
     action,
-    resource_type: "profile",
-    resource_id: resourceId,
-    old_values: oldValues,
-    new_values: newValues,
-    created_at: new Date().toISOString(),
-  }]);
+    resourceType: "profile",
+    resourceId,
+    organizationId,
+    context: {
+      user: {
+        userId: actorId,
+        organization_id: organizationId,
+      },
+    },
+    before: oldValues,
+    after: newValues,
+    metadata: { source: "employee" },
+  });
 }

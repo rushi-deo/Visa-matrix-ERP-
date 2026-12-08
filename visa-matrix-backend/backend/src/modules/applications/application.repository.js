@@ -157,7 +157,7 @@ const buildRelations = async (applications = [], organizationId) => {
   const visaTypeIds = [...new Set(applications.map((item) => item.visa_type_id).filter(Boolean))];
   const ownership = await loadApplicationRelationships(applications, tenantId);
 
-  const [countriesResult, visaTypesResult, paymentsResult, workflowsResult] = await Promise.all([
+  const [countriesResult, visaTypesResult, invoicesResult, workflowsResult] = await Promise.all([
     countryIds.length
       ? supabase.from("countries").select("id, country_name").in("id", countryIds)
       : Promise.resolve({ data: [], error: null }),
@@ -166,8 +166,8 @@ const buildRelations = async (applications = [], organizationId) => {
       : Promise.resolve({ data: [], error: null }),
     applicationIds.length
       ? supabase
-          .from("payments")
-          .select("id, application_id, payment_status, organization_id, created_at")
+          .from("invoices")
+          .select("id, application_id, status, organization_id")
           .eq("organization_id", tenantId)
           .in("application_id", applicationIds)
       : Promise.resolve({ data: [], error: null }),
@@ -182,18 +182,35 @@ const buildRelations = async (applications = [], organizationId) => {
 
   const countries = assertQuerySucceeded(countriesResult, "Failed to load application countries.");
   const visaTypes = assertQuerySucceeded(visaTypesResult, "Failed to load application visa types.");
+  const invoices = assertQuerySucceeded(invoicesResult, "Failed to load application invoices.");
+  const invoiceIds = invoices.map((invoice) => invoice.id).filter(Boolean);
+  const paymentsResult = invoiceIds.length
+    ? await supabase
+        .from("payments")
+        .select("id, invoice_id, payment_status, organization_id, created_at")
+        .eq("organization_id", tenantId)
+        .in("invoice_id", invoiceIds)
+    : { data: [], error: null };
   const payments = assertQuerySucceeded(paymentsResult, "Failed to load application payments.");
+  const applicationByInvoiceId = new Map(
+    invoices.map((invoice) => [String(invoice.id), String(invoice.application_id)]),
+  );
+  const paymentsByApplicationId = new Map();
+  payments
+    .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+    .forEach((payment) => {
+      const applicationId = applicationByInvoiceId.get(String(payment.invoice_id));
+      if (applicationId && !paymentsByApplicationId.has(applicationId)) {
+        paymentsByApplicationId.set(applicationId, payment);
+      }
+    });
   const workflows = assertQuerySucceeded(workflowsResult, "Failed to load application workflows.");
 
   return {
     ...ownership,
     countriesById: new Map(countries.map((row) => [String(row.id), row])),
     visaTypesById: new Map(visaTypes.map((row) => [String(row.id), row])),
-    paymentsByApplicationId: new Map(
-      payments
-        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
-        .map((row) => [String(row.application_id), row]),
-    ),
+    paymentsByApplicationId,
     workflowsByApplicationId: new Map(
       workflows
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
@@ -238,6 +255,20 @@ export const getApplicationById = async (id, organizationId) => {
     .maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to fetch application record.");
   if (!data) throw new NotFoundError("applications record not found.");
+  await loadApplicationRelationships([data], tenantId);
+  return data;
+};
+
+export const getApplicationForPricing = async (id, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("applications")
+    .select("*, countries(name), visa_types(name)")
+    .eq("id", id)
+    .eq("organization_id", tenantId)
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to fetch application pricing details.");
+  if (!data) throw new NotFoundError("Application not found.");
   await loadApplicationRelationships([data], tenantId);
   return data;
 };

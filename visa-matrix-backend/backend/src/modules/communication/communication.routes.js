@@ -16,7 +16,7 @@ const paramsSchema = z.object({
   id: z.string().uuid(),
 });
 
-const querySchema = z.object({
+export const messageQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   applicationId: z.string().uuid().optional(),
@@ -24,7 +24,7 @@ const querySchema = z.object({
   channel: z.string().optional(),
   status: z.string().optional(),
   search: z.string().optional(),
-});
+}).strict();
 
 const messageFieldsSchema = z
   .object({
@@ -60,7 +60,7 @@ router.use(authenticateUser);
 router.get(
   "/messages",
   authorize("admin", "agent", "case_manager", "accountant"),
-  requestValidator({ query: querySchema }),
+  requestValidator({ query: messageQuerySchema }),
   listMessagesController,
 );
 router.get(

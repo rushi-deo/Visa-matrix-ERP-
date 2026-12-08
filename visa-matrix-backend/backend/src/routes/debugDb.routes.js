@@ -1,9 +1,13 @@
 import { Router } from "express";
 import supabase from "../config/supabase.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import permissionMiddleware from "../middleware/permissionMiddleware.js";
+import { listVisaFeeImports } from "../modules/visaFees/visaFees.repository.js";
+import { getTenantOrganizationScope } from "../utils/tenantSecurity.js";
 
 const router = Router();
 
-router.get("/", async (_req, res) => {
+router.get("/", authMiddleware, permissionMiddleware("invoicing", "view"), async (req, res) => {
   let databaseIdentity = null;
 
   try {
@@ -19,19 +23,7 @@ router.get("/", async (_req, res) => {
       console.warn("Database identity RPC skipped:", rpcError.message);
     }
 
-    const { data, error } = await supabase
-      .from("visa_fees_import")
-      .select("*")
-      .limit(1);
-
-    if (error) {
-      console.error("Debug DB query error:", error);
-      return res.status(500).json({
-        success: false,
-        error: error.message,
-        databaseIdentity,
-      });
-    }
+    const data = await listVisaFeeImports(getTenantOrganizationScope(req.auth), { limit: 1 });
 
     return res.json({
       success: true,

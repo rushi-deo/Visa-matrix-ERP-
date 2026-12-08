@@ -1,5 +1,5 @@
 import supabase from "../config/supabase.js";
-import { fromSupabaseError } from "./errors.js";
+import { ForbiddenError, fromSupabaseError } from "./errors.js";
 
 const SENSITIVE_KEY_PATTERN =
   /token|secret|password|authorization|credential|api[_-]?key|refresh/i;
@@ -54,6 +54,31 @@ const getActor = (context = {}) => {
   };
 };
 
+const getOrganizationId = (requestedOrganizationId, context = {}) => {
+  const authenticatedOrganizationId =
+    context.user?.organization_id ||
+    context.user?.organizationId ||
+    context.organization_id ||
+    context.organizationId ||
+    null;
+
+  if (
+    typeof authenticatedOrganizationId !== "string" ||
+    !authenticatedOrganizationId.trim()
+  ) {
+    throw new ForbiddenError("A valid authenticated organization context is required for audit logging.");
+  }
+
+  if (
+    requestedOrganizationId &&
+    String(requestedOrganizationId) !== String(authenticatedOrganizationId)
+  ) {
+    throw new ForbiddenError("Audit organization must match the authenticated organization.");
+  }
+
+  return authenticatedOrganizationId;
+};
+
 export const recordAuditEvent = async ({
   action,
   resourceType,
@@ -71,6 +96,7 @@ export const recordAuditEvent = async ({
   userAgent = null,
 }) => {
   const actor = getActor(context);
+  const tenantId = getOrganizationId(organizationId, context);
   const safeMetadata = redactAuditValue({
     ...metadata,
     actorType: actor.actorType,
@@ -97,7 +123,7 @@ export const recordAuditEvent = async ({
       ip_address: ipAddress,
       new_values: redactAuditValue(after),
       old_values: redactAuditValue(before),
-      organization_id: organizationId,
+      organization_id: tenantId,
       request_id: requestId,
       resource_id: resourceId,
       resource_type: resourceType,

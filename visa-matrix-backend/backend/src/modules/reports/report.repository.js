@@ -21,13 +21,28 @@ export const fetchPaymentsForReport = async (authContext) => {
   const { data, error } = await supabase
     .from("payments")
     .select("*")
-    .eq("organization_id", organizationId);
+    .eq("organization_id", organizationId)
+    .not("invoice_id", "is", null);
 
   if (error) {
     throw fromSupabaseError(error, "Failed to load payments report.");
   }
 
-  return data || [];
+  const payments = data || [];
+  const invoiceIds = [...new Set(payments.map((payment) => payment.invoice_id).filter(Boolean))];
+  if (!invoiceIds.length) return [];
+
+  const { data: invoices, error: invoiceError } = await supabase
+    .from("invoices")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .in("id", invoiceIds);
+  if (invoiceError) {
+    throw fromSupabaseError(invoiceError, "Failed to validate payment invoices for report.");
+  }
+
+  const scopedInvoiceIds = new Set((invoices || []).map((invoice) => String(invoice.id)));
+  return payments.filter((payment) => scopedInvoiceIds.has(String(payment.invoice_id)));
 };
 
 export const fetchUsersForReport = async (authContext) => {
