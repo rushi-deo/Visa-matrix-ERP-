@@ -1,0 +1,42 @@
+﻿Validate the proposed Identity and RBAC canonical schema against the existing Visa Matrix ERP backend implementation.
+
+Inspect:
+- Existing authentication middleware and JWT generation/verification.
+- Role and permission authorization middleware.
+- User/profile/organization repositories and services.
+- Super Admin provisioning and tenant-scope logic.
+- Existing role and permission seed data.
+- The eight backend migrations reviewed in the previous Identity/RBAC audit.
+
+Answer these questions using actual code evidence:
+
+1. How is Super Admin represented and authorized?
+2. Can a profile belong to multiple organizations in the existing implementation?
+3. Which database fields and relationships currently generate JWT role and permission claims?
+4. What exact role names and role codes are used?
+5. Does the current implementation support organization-scoped user_roles?
+6. What organization deletion behavior is compatible with existing services?
+7. Which existing API contracts would be affected by the proposed canonical schema?
+
+Requirements:
+- Preserve profiles.id = auth.users.id.
+- Keep user_roles as the sole authorization source.
+- Permissions remain a global UUID catalog.
+- Do not introduce direct employee permission grants.
+- Preserve existing API/JWT contracts wherever possible.
+- Do not invent missing mappings or assumptions.
+
+Restrictions:
+- Do not modify any files.
+- Do not create migrations.
+- Do not execute SQL or connect to Supabase.
+- Do not change Staging or Production.
+- Do not commit or push.
+- Do not redesign unrelated modules.
+
+Output:
+1. Findings with exact file paths and relevant code references.
+2. Answers to all seven questions.
+3. Confirmed canonical Identity/RBAC contract.
+4. Remaining decisions requiring explicit approval.
+5. Exact proposed SQL changes only after the contracts are verified.
