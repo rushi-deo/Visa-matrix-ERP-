@@ -1,5 +1,10 @@
 import supabase from "../../config/supabase.js";
 import { ForbiddenError, NotFoundError, fromSupabaseError } from "../../core/errors.js";
+import {
+  getRequiredOrganizationId,
+  isLegacyOrganizationUser,
+  resolveProfileOrganizationContext,
+} from "../../utils/tenantSecurity.js";
 
 const requireOrganizationId = (organizationId) => {
   if (typeof organizationId !== "string" || !organizationId.trim()) {
@@ -32,9 +37,8 @@ export const getUserEffectivePermissions = async (
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, organization_id")
+    .select("*")
     .eq("id", userId)
-    .eq("organization_id", tenantId)
     .maybeSingle();
   if (profileError) {
     throw fromSupabaseError(profileError, "Failed to verify user organization.");
@@ -43,9 +47,18 @@ export const getUserEffectivePermissions = async (
     throw new NotFoundError("User not found in this organization.");
   }
 
+  const hasProfileOrganizationId = Object.prototype.hasOwnProperty.call(
+    profile,
+    "organization_id",
+  );
+  const profileContext = resolveProfileOrganizationContext(profile);
+  if (getRequiredOrganizationId(profileContext) !== tenantId) {
+    throw new NotFoundError("User not found in this organization.");
+  }
+
   const { data: assignments, error: assignmentError } = await supabase
     .from("user_roles")
-    .select("role_id, roles(id, name, organization_id)")
+    .select("role_id, roles(*)")
     .eq("user_id", userId);
   if (assignmentError) {
     throw fromSupabaseError(assignmentError, "Failed to fetch user role.");
@@ -57,8 +70,43 @@ export const getUserEffectivePermissions = async (
 
   const assignment = assignments?.[0] || null;
   const role = assignment?.roles || null;
-  if (role && role.organization_id !== tenantId) {
-    throw new ForbiddenError("User role belongs to another organization.");
+  if (role) {
+    const hasRoleOrganizationId = Object.prototype.hasOwnProperty.call(
+      role,
+      "organization_id",
+    );
+    if (hasRoleOrganizationId) {
+      if (role.organization_id !== tenantId) {
+        throw new ForbiddenError("User role belongs to another organization.");
+      }
+    } else {
+      if (
+        hasProfileOrganizationId ||
+        !isLegacyOrganizationUser(userId, tenantId)
+      ) {
+        throw new ForbiddenError("User role organization could not be verified.");
+      }
+
+      const { data: roleAssignments, error: roleAssignmentError } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role_id", role.id);
+      if (roleAssignmentError) {
+        throw fromSupabaseError(
+          roleAssignmentError,
+          "Failed to verify legacy role ownership.",
+        );
+      }
+
+      if (
+        !(roleAssignments || []).some((row) => row.user_id === userId) ||
+        (roleAssignments || []).some(
+          (row) => !isLegacyOrganizationUser(row.user_id, tenantId),
+        )
+      ) {
+        throw new ForbiddenError("User role belongs to an unverified organization.");
+      }
+    }
   }
   if (requireRole && !role) {
     throw new ForbiddenError("User role assignment is required.");

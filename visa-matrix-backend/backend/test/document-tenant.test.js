@@ -80,6 +80,11 @@ test("document storage authorization is tenant scoped and fails closed", async (
       return;
     }
 
+    if (requestUrl.pathname === "/rest/v1/organization_legacy_codes" && request.method === "GET") {
+      send(200, []);
+      return;
+    }
+
     if (requestUrl.pathname === "/rest/v1/applications" && request.method === "GET") {
       const organizationFilter = requestUrl.searchParams.get("organization_id");
       const idFilter = requestUrl.searchParams.get("id");

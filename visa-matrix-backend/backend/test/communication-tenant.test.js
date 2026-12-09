@@ -26,6 +26,7 @@ const parentRows = {
     { id: customerA2, organization_id: "organization-a" },
     { id: customerB, organization_id: "organization-b" },
   ],
+  organization_legacy_codes: [],
 };
 
 const matchesFilters = (row, searchParams) =>

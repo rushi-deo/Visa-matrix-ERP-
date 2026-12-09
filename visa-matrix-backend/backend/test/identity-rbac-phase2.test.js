@@ -336,6 +336,23 @@ test("login rejects Auth profiles without trusted organization context", async (
   state.authProfileOrganizationId = organizationId;
 });
 
+test("login rejects a role assignment from another organization", async () => {
+  state.authProfileOrganizationId = organizationId;
+  state.authRoleOrganizationId = otherOrganizationId;
+
+  try {
+    await assert.rejects(
+      authService.login({
+        email: "auth-user@example.test",
+        password: "valid-password",
+      }),
+      /User role belongs to another organization/,
+    );
+  } finally {
+    state.authRoleOrganizationId = organizationId;
+  }
+});
+
 test("mounted /api/users lists Auth-linked profiles only within the caller organization", async () => {
   state.authRoleName = "Admin";
   state.authRoleOrganizationId = organizationId;

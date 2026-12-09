@@ -10,7 +10,10 @@ import {
 } from "./auth.repository.js";
 import { getUserEffectivePermissions } from "../admin/permission.repository.js";
 import { normalizeEnterpriseRole } from "../../config/rbac.js";
-import { getRequiredOrganizationId } from "../../utils/tenantSecurity.js";
+import {
+  getRequiredOrganizationId,
+  resolveProfileOrganizationContext,
+} from "../../utils/tenantSecurity.js";
 
 const signToken = (user) => {
   return jwt.sign(
@@ -30,7 +33,8 @@ const signToken = (user) => {
 };
 
 const resolveAuthenticatedProfile = async (profile) => {
-  const organizationId = getRequiredOrganizationId(profile);
+  const profileContext = resolveProfileOrganizationContext(profile);
+  const organizationId = getRequiredOrganizationId(profileContext);
   const access = await getUserEffectivePermissions(profile.id, organizationId);
   const role = normalizeEnterpriseRole(access.role?.name);
 
@@ -46,7 +50,8 @@ const resolveAuthenticatedProfile = async (profile) => {
     .filter(Boolean);
 
   return {
-    ...profile,
+    ...profileContext,
+    organization_id: organizationId,
     role,
     roleId: access.roleId,
     permissions: role === "Super Admin" ? ["*"] : permissions,
