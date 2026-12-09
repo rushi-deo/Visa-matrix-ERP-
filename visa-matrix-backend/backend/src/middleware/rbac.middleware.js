@@ -10,6 +10,10 @@ import {
   normalizeRoleCode,
 } from "../config/rbac.js";
 import { getUserEffectivePermissions } from "../modules/admin/permission.repository.js";
+import {
+  getRequiredOrganizationId,
+  resolveProfileOrganizationContext,
+} from "../utils/tenantSecurity.js";
 
 const normalizeRequiredPermissions = (requiredPermissions = []) => {
   if (
@@ -25,13 +29,7 @@ const normalizeRequiredPermissions = (requiredPermissions = []) => {
 const loadUserAccessProfile = async (userId) => {
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select(`
-    id,
-    email,
-    organization_id,
-    is_active,
-    status
-`)
+    .select("*")
     .eq("id", userId)
     .maybeSingle();
 
@@ -58,19 +56,24 @@ const loadUserAccessProfile = async (userId) => {
     };
   }
 
-  if (typeof profile.organization_id !== "string" || !profile.organization_id.trim()) {
+  const profileContext = resolveProfileOrganizationContext(profile);
+  if (
+    typeof profileContext.organization_id !== "string" ||
+    !profileContext.organization_id.trim()
+  ) {
     return {
       blocked: true,
       statusCode: 403,
       message: "User organization context is required.",
     };
   }
+  const organizationId = getRequiredOrganizationId(profileContext);
 
   let access;
   try {
     access = await getUserEffectivePermissions(
       profile.id,
-      profile.organization_id,
+      organizationId,
     );
   } catch (error) {
     if (error?.statusCode === 403 || error?.statusCode === 404) {
@@ -113,7 +116,7 @@ const loadUserAccessProfile = async (userId) => {
       role: resolvedRole,
       roleCode: normalizeRoleCode(resolvedRole),
       roleId: access.roleId,
-      organization_id: profile.organization_id,
+      organization_id: organizationId,
       permissions,
     },
   };

@@ -54,7 +54,7 @@ test("all staging bootstrap package SQL scripts are read-only", () => {
   }
 });
 
-test("all 24 backend migration backups match their source hashes", () => {
+test("all pre-reconciliation backend migration backups match their source hashes", () => {
   const migrationsDirectory = fileURLToPath(
     new URL("../supabase/migrations/", import.meta.url),
   );
@@ -62,7 +62,10 @@ test("all 24 backend migration backups match their source hashes", () => {
     new URL("../migration_backup_before_reconciliation/", import.meta.url),
   );
   const sourceFiles = fs.readdirSync(migrationsDirectory)
-    .filter((name) => name.toLowerCase().endsWith(".sql"))
+    .filter((name) =>
+      name.toLowerCase().endsWith(".sql") &&
+      name !== "20261209_auth_organization_context_reconciliation.sql",
+    )
     .sort();
   const backupFiles = fs.readdirSync(backupDirectory)
     .filter((name) => name.toLowerCase().endsWith(".sql"))

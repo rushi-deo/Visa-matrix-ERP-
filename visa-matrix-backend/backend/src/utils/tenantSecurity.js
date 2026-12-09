@@ -1,5 +1,25 @@
 import { ForbiddenError } from "../core/errors.js";
 
+const LEGACY_ORGANIZATION_BY_AUTH_USER_ID = new Map([
+  ["17e8a733-e4fd-48f3-ad4d-9c922be3ee8e", "ORG-INTERNAL"],
+  ["403de9c9-c12f-42c4-adfc-ff4691672d8c", "ORG-INTERNAL"],
+]);
+
+export const isLegacyOrganizationUser = (userId, organizationId) =>
+  LEGACY_ORGANIZATION_BY_AUTH_USER_ID.get(userId) === organizationId;
+
+export const resolveProfileOrganizationContext = (profile = {}) => {
+  if (Object.prototype.hasOwnProperty.call(profile, "organization_id")) {
+    return profile;
+  }
+
+  const userId = profile.id || profile.userId || profile.authUserId;
+  const organizationId = LEGACY_ORGANIZATION_BY_AUTH_USER_ID.get(userId);
+  return organizationId
+    ? { ...profile, organization_id: organizationId }
+    : profile;
+};
+
 export const getAuthRole = (authContext = {}) =>
   authContext.role ||
   authContext.roleCode ||

@@ -40,6 +40,26 @@ const requireOrganizationId = (organizationId) => {
   return organizationId;
 };
 
+export const getApplicationStorageOrganizationId = async (organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("organization_legacy_codes")
+    .select("legacy_code")
+    .eq("organization_id", tenantId)
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to resolve application organization mapping.");
+  if (!data) return tenantId;
+  if (typeof data.legacy_code !== "string" || !data.legacy_code.trim()) {
+    throw new ForbiddenError("Application organization mapping is invalid.");
+  }
+  return data.legacy_code;
+};
+
+export const normalizeApplicationOrganization = (application, organizationId) =>
+  application
+    ? { ...application, organization_id: requireOrganizationId(organizationId) }
+    : application;
+
 const isUuid = (value) =>
   typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -221,6 +241,7 @@ const buildRelations = async (applications = [], organizationId) => {
 
 export const listApplications = async (query = {}, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   const result = await applicationCrudRepository.list({
     page: query.page,
     limit: query.limit,
@@ -231,15 +252,18 @@ export const listApplications = async (query = {}, organizationId) => {
       assigned_to: query.assignedTo,
       status: query.status,
       application_status: query.applicationStatus,
-      organization_id: tenantId,
+      organization_id: storageOrganizationId,
     },
     searchTerm: query.search,
     searchColumns: ["reference_no", "status", "application_status", "notes"],
   });
-  const relations = await buildRelations(result.items || [], tenantId);
+  const items = (result.items || []).map((application) =>
+    normalizeApplicationOrganization(application, tenantId),
+  );
+  const relations = await buildRelations(items, tenantId);
   return {
     ...result,
-    items: (result.items || []).map((application) =>
+    items: items.map((application) =>
       buildApplicationDisplayRow(application, relations),
     ),
   };
@@ -247,43 +271,53 @@ export const listApplications = async (query = {}, organizationId) => {
 
 export const getApplicationById = async (id, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   const { data, error } = await supabase
     .from("applications")
     .select("*")
     .eq("id", id)
-    .eq("organization_id", tenantId)
+    .eq("organization_id", storageOrganizationId)
     .maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to fetch application record.");
   if (!data) throw new NotFoundError("applications record not found.");
-  await loadApplicationRelationships([data], tenantId);
-  return data;
+  const application = normalizeApplicationOrganization(data, tenantId);
+  await loadApplicationRelationships([application], tenantId);
+  return application;
 };
 
 export const getApplicationForPricing = async (id, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   const { data, error } = await supabase
     .from("applications")
     .select("*, countries(name), visa_types(name)")
     .eq("id", id)
-    .eq("organization_id", tenantId)
+    .eq("organization_id", storageOrganizationId)
     .maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to fetch application pricing details.");
   if (!data) throw new NotFoundError("Application not found.");
-  await loadApplicationRelationships([data], tenantId);
-  return data;
+  const application = normalizeApplicationOrganization(data, tenantId);
+  await loadApplicationRelationships([application], tenantId);
+  return application;
 };
 
 export const createApplication = async (payload) => {
   const tenantId = requireOrganizationId(payload?.organization_id);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   if (!payload.customer_id) {
     throw new RequestValidationError("customer_id is required for every application.");
   }
   await loadApplicationRelationships([payload], tenantId);
-  return applicationCrudRepository.create({ ...payload, organization_id: tenantId });
+  const application = await applicationCrudRepository.create({
+    ...payload,
+    organization_id: storageOrganizationId,
+  });
+  return normalizeApplicationOrganization(application, tenantId);
 };
 
 export const updateApplication = async (id, payload, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   const current = await getApplicationById(id, tenantId);
   if (
     payload.organization_id !== undefined &&
@@ -295,22 +329,26 @@ export const updateApplication = async (id, payload, organizationId) => {
   if (!next.customer_id) throw new RequestValidationError("customer_id is required for every application.");
   await loadApplicationRelationships([next], tenantId);
 
-  let query = supabase.from("applications").update({ ...payload, organization_id: tenantId }).eq("id", id);
-  query = query.eq("organization_id", tenantId);
+  let query = supabase
+    .from("applications")
+    .update({ ...payload, organization_id: storageOrganizationId })
+    .eq("id", id);
+  query = query.eq("organization_id", storageOrganizationId);
   const { data, error } = await query.select("*").maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to update application record.");
   if (!data) throw new NotFoundError("applications record not found.");
-  return data;
+  return normalizeApplicationOrganization(data, tenantId);
 };
 
 export const deleteApplication = async (id, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  const storageOrganizationId = await getApplicationStorageOrganizationId(tenantId);
   await getApplicationById(id, tenantId);
   const { data, error } = await supabase
     .from("applications")
     .delete()
     .eq("id", id)
-    .eq("organization_id", tenantId)
+    .eq("organization_id", storageOrganizationId)
     .select("id")
     .maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to delete application record.");

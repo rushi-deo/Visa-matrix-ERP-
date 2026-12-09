@@ -108,6 +108,7 @@ const makeInitialTables = () => ({
     { id: "bbbbbbbb-0000-4000-8000-000000000002", invoice_id: invoiceCrossTenant, organization_id: organizationA, payment_status: "paid", created_at: "2026-01-02T00:00:00.000Z" },
   ],
   workflows: [],
+  organization_legacy_codes: [],
 });
 
 const matches = (row, params) => {
@@ -340,6 +341,51 @@ test("application list reads and all related ownership lookups stay inside the a
     assert.ok(calls.length > 0, `${table} ownership lookup was expected`);
     assert.ok(calls.every((entry) => entry.search.includes(`organization_id=eq.${organizationA}`)), `${table} must be organization scoped`);
   }
+});
+
+test("backend application operations preserve legacy organization codes while enforcing UUID tenant scope", async () => {
+  tables.organization_legacy_codes = [{
+    legacy_code: "ORG-INTERNAL",
+    organization_id: organizationA,
+  }];
+  tables.applications = tables.applications
+    .filter((application) => application.id === applicationA)
+    .map((application) => ({ ...application, organization_id: "ORG-INTERNAL" }));
+
+  const listed = await applicationService.getApplications({}, actorA);
+  assert.deepEqual(listed.items.map((application) => application.id), [applicationA]);
+  assert.equal(listed.items[0].organization_id, organizationA);
+
+  const fetched = await applicationRepo.getApplicationById(applicationA, organizationA);
+  assert.equal(fetched.organization_id, organizationA);
+
+  const created = await applicationRepo.createApplication({
+    organization_id: organizationA,
+    customer_id: customerA,
+    status: "draft",
+  });
+  assert.equal(created.organization_id, organizationA);
+  const insert = requests.find((entry) => entry.method === "POST" && entry.table === "applications");
+  assert.equal(insert.body.organization_id, "ORG-INTERNAL");
+
+  const updated = await applicationRepo.updateApplication(
+    applicationA,
+    { status: "review" },
+    organizationA,
+  );
+  assert.equal(updated.organization_id, organizationA);
+  assert.equal(
+    tables.applications.find((application) => application.id === applicationA).organization_id,
+    "ORG-INTERNAL",
+  );
+
+  const applicationReads = requests.filter(
+    (entry) => entry.table === "applications" && ["GET", "PATCH"].includes(entry.method),
+  );
+  assert.ok(applicationReads.length > 0);
+  assert.ok(applicationReads.every((entry) =>
+    entry.search.includes("organization_id=eq.ORG-INTERNAL"),
+  ));
 });
 
 test("applications reject cross-organization application and customer references on reads, creates, updates, and deletes", async () => {
