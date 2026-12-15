@@ -32,6 +32,11 @@ import {
   formGetByCountryVisaIntegrationController,
   invoiceGetIntegrationController,
   invoiceListIntegrationController,
+  nexusIdentityIntegrationController,
+  nexusMemoryListIntegrationController,
+  nexusMemoryStoreIntegrationController,
+  nexusMemoryDeleteIntegrationController,
+  visaRulesListIntegrationController,
 } from "./nexus.controller.js";
 
 const router = Router();
@@ -93,6 +98,13 @@ const visaRequirementsGetBodySchema = z.object({
 const visaRulesGetBodySchema = z.object({
   visaRuleId: z.string().uuid(),
 }).strict();
+const visaRulesListBodySchema = z.object({
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  search: z.string().max(200).optional(),
+  countryId: z.string().uuid().optional(),
+  visaTypeId: z.string().uuid().optional(),
+}).strict();
 
 const formGetBodySchema = z.object({
   formId: z.string().uuid(),
@@ -147,6 +159,44 @@ const formListBodySchema = z.object({
   countryId: z.string().uuid().optional(),
   visaTypeId: z.string().uuid().optional(),
 }).strict();
+const emptyBodySchema = z.object({}).strict();
+const memoryStoreBodySchema = z.object({
+  recordKey: z.string().trim().min(1).max(200),
+  content: z.string().max(5000),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12),
+}).strict();
+const memoryDeleteBodySchema = z.object({
+  recordKey: z.string().trim().min(1).max(200),
+}).strict();
+
+router.post(
+  "/identity.get",
+  authenticateNexusService,
+  authenticateToken,
+  requestValidator({ body: emptyBodySchema }),
+  nexusIdentityIntegrationController,
+);
+router.post(
+  "/memory.list",
+  authenticateNexusService,
+  authenticateToken,
+  requestValidator({ body: emptyBodySchema }),
+  nexusMemoryListIntegrationController,
+);
+router.post(
+  "/memory.store",
+  authenticateNexusService,
+  authenticateToken,
+  requestValidator({ body: memoryStoreBodySchema }),
+  nexusMemoryStoreIntegrationController,
+);
+router.post(
+  "/memory.delete",
+  authenticateNexusService,
+  authenticateToken,
+  requestValidator({ body: memoryDeleteBodySchema }),
+  nexusMemoryDeleteIntegrationController,
+);
 
 router.post(
   "/invoice.get",
@@ -279,6 +329,14 @@ router.post(
   authorizePermissions("visa_rules:view"),
   requestValidator({ body: visaRulesGetBodySchema }),
   visaRulesGetIntegrationController,
+);
+router.post(
+  "/visa-rules.list",
+  authenticateNexusService,
+  authenticateToken,
+  authorizePermissions("visa_rules:view"),
+  requestValidator({ body: visaRulesListBodySchema }),
+  visaRulesListIntegrationController,
 );
 
 router.post(

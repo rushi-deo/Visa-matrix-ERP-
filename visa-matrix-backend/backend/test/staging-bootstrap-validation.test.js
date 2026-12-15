@@ -64,7 +64,8 @@ test("all pre-reconciliation backend migration backups match their source hashes
   const sourceFiles = fs.readdirSync(migrationsDirectory)
     .filter((name) =>
       name.toLowerCase().endsWith(".sql") &&
-      name !== "20261209_auth_organization_context_reconciliation.sql",
+      name !== "20261209_auth_organization_context_reconciliation.sql" &&
+      name !== "20261210_nexus_persistent_memory.sql",
     )
     .sort();
   const backupFiles = fs.readdirSync(backupDirectory)

@@ -99,6 +99,9 @@ const validators: Record<string, PayloadValidator> = {
     uuid(value.countryId) && uuid(value.visaTypeId),
   'visa-rules.get': (value): value is Record<string, unknown> =>
     strictObject(value, ['visaRuleId'], ['visaRuleId']) && uuid(value.visaRuleId),
+  'visa-rules.list': (value): value is Record<string, unknown> =>
+    strictObject(value, ['page', 'limit', 'search', 'countryId', 'visaTypeId']) &&
+    pagination(value) && optional(value, 'countryId', uuid) && optional(value, 'visaTypeId', uuid),
   'task.get': (value): value is Record<string, unknown> =>
     strictObject(value, ['taskId'], ['taskId']) && uuid(value.taskId),
   'task.list': (value): value is Record<string, unknown> =>
@@ -121,6 +124,16 @@ const validators: Record<string, PayloadValidator> = {
     strictObject(value, ['page', 'limit', 'search', 'applicationId', 'status', 'currency']) && pagination(value) &&
     optional(value, 'applicationId', uuid) && optional(value, 'status', (item) => shortText(item, 80)) &&
     optional(value, 'currency', (item) => typeof item === 'string' && /^[A-Z]{3}$/.test(item)),
+  'identity.get': (value): value is Record<string, unknown> => strictObject(value, []),
+  'memory.list': (value): value is Record<string, unknown> => strictObject(value, []),
+  'memory.store': (value): value is Record<string, unknown> =>
+    strictObject(value, ['recordKey', 'content', 'tags'], ['recordKey', 'content', 'tags']) &&
+    shortText(value.recordKey, 200) && value.recordKey.length > 0 &&
+    shortText(value.content, 5_000) &&
+    Array.isArray(value.tags) && value.tags.length <= 12 &&
+    value.tags.every((tag) => typeof tag === 'string' && shortText(tag, 40)),
+  'memory.delete': (value): value is Record<string, unknown> =>
+    strictObject(value, ['recordKey'], ['recordKey']) && shortText(value.recordKey, 200) && value.recordKey.length > 0,
 };
 
 /** Explicitly supported ERP actions, each paired with its ERP endpoint and payload validator. */
@@ -141,6 +154,7 @@ export const VISA_MATRIX_ACTIONS: Readonly<Record<string, ActionDefinition>> = O
   'visa-type.list': actionDefinition('visa-type.list', '/api/integrations/nexus/visa-type.list'),
   'visa-requirements.get': actionDefinition('visa-requirements.get', '/api/integrations/nexus/visa-requirements.get'),
   'visa-rules.get': actionDefinition('visa-rules.get', '/api/integrations/nexus/visa-rules.get'),
+  'visa-rules.list': actionDefinition('visa-rules.list', '/api/integrations/nexus/visa-rules.list'),
   'task.get': actionDefinition('task.get', '/api/integrations/nexus/task.get'),
   'task.list': actionDefinition('task.list', '/api/integrations/nexus/task.list'),
   'workflow.get': actionDefinition('workflow.get', '/api/integrations/nexus/workflow.get'),
@@ -149,6 +163,10 @@ export const VISA_MATRIX_ACTIONS: Readonly<Record<string, ActionDefinition>> = O
   'invoice.list': actionDefinition('invoice.list', '/api/integrations/nexus/invoice.list'),
   'payment.get': actionDefinition('payment.get', '/api/integrations/nexus/payment.get'),
   'payment.list': actionDefinition('payment.list', '/api/integrations/nexus/payment.list'),
+  'identity.get': actionDefinition('identity.get', '/api/integrations/nexus/identity.get'),
+  'memory.list': actionDefinition('memory.list', '/api/integrations/nexus/memory.list'),
+  'memory.store': actionDefinition('memory.store', '/api/integrations/nexus/memory.store'),
+  'memory.delete': actionDefinition('memory.delete', '/api/integrations/nexus/memory.delete'),
 });
 
 const parseTimeout = (value: number | undefined): number => {

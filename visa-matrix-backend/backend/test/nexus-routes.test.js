@@ -31,14 +31,18 @@ test("NEXUS integration routes require a bearer user token after service authent
   assert.equal(response.body.message, "Missing or invalid authorization header");
 });
 
-test("every NEXUS route applies service auth, user auth, and a named permission gate", () => {
+test("every NEXUS route applies service auth, user auth, and action authorization", () => {
   const routes = nexusRoutes.stack.filter((layer) => layer.route);
-  assert.equal(routes.length, 24);
+  assert.equal(routes.length, 29);
 
   for (const layer of routes) {
     const middleware = layer.route.stack.map((entry) => entry.handle);
     assert.equal(middleware[0].name, "authenticateNexusService", `${layer.route.path} must require service auth first`);
     assert.equal(middleware[1].name, "authenticateToken", `${layer.route.path} must require bearer user auth`);
+    if (["/identity.get", "/memory.list", "/memory.store", "/memory.delete"].includes(layer.route.path)) {
+      assert.match(middleware[2].toString(), /parseWithSchema/, `${layer.route.path} must validate its body`);
+      continue;
+    }
     if (["/lead.get", "/lead.list"].includes(layer.route.path)) {
       assert.equal(middleware[2].name, "authorizeLeadsView");
     } else {

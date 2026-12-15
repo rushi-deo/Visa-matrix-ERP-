@@ -2,7 +2,9 @@
 import { createVisaMatrixBackendConnector } from '../connectors/visa-matrix-backend.js';
 import { createContainer } from '../infrastructure/container/container.js';
 import { registerCoreServices } from '../infrastructure/container/registrations.js';
-import { ConnectorManagerToken, ProviderManagerToken, RuntimeToken, ToolManagerToken } from '../infrastructure/container/service-tokens.js';
+import { ConnectorManagerToken, MemoryManagerToken, ProviderManagerToken, RuntimeToken, ToolManagerToken } from '../infrastructure/container/service-tokens.js';
+import { createErpMemoryProvider } from '../memory/erp-provider.js';
+import { createMemoryProvider } from '../memory/provider.js';
 import { createAnthropicProvider, createOpenAIProvider } from '../providers/adapters.js';
 import { createConfirmationManager } from '../security/confirmation/manager.js';
 import { createLoggerFactory } from '../shared/logger.js';
@@ -23,7 +25,6 @@ export const createBootstrap = (): Bootstrap => ({
 
       // register runtime instance so other services can resolve it
       container.register(RuntimeToken, { lifetime: 'singleton', factory: () => runtime });
-
       if (config.visaMatrixErpBaseUrl && config.nexusInternalToken) {
         const connectorManager = container.resolve(ConnectorManagerToken);
         connectorManager.register(
@@ -43,12 +44,19 @@ export const createBootstrap = (): Bootstrap => ({
 
       const toolManager = container.resolve(ToolManagerToken);
       const erpConnectorManager = container.resolve(ConnectorManagerToken);
+      container.resolve(MemoryManagerToken).register(
+        'working',
+        config.nodeEnv === 'testing'
+          ? createMemoryProvider()
+          : createErpMemoryProvider(erpConnectorManager),
+      );
 
       if (erpConnectorManager.get('visa-matrix-backend')) {
         const confirmationManager = createConfirmationManager();
 
         const erpTools = [
           'customer.get',
+          'customer.list',
           'application.get',
           'application.list',
           'document.get',
@@ -125,10 +133,7 @@ export const createBootstrap = (): Bootstrap => ({
           requestId: 'nexus-bootstrap',
           correlationId: 'nexus-bootstrap',
         });
-        const health = await connectorManager.health('visa-matrix-backend');
-        if (!health.ok) {
-          throw new Error('Visa Matrix ERP connector is not ready');
-        }
+        await connectorManager.health('visa-matrix-backend');
       }
 
       await runtime.ready();

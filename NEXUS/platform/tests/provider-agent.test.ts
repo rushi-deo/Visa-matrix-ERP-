@@ -140,7 +140,7 @@ describe('provider-backed workforce agent', () => {
       },
     };
     memory.register('working', memoryProvider);
-    knowledge.search = async () => {
+    knowledge.retrieve = async () => {
       knowledgeSearches += 1;
       return { isSuccess: true, isFailure: false, value: [knowledgeDocument] };
     };
@@ -178,8 +178,8 @@ describe('provider-backed workforce agent', () => {
     expect(taskInput.metadata).toEqual(expect.objectContaining({ memory: [memoryRecord], knowledge: [knowledgeDocument] }));
     expect(taskInput.memory).toEqual([memoryRecord]);
     expect(taskInput.knowledge).toEqual([knowledgeDocument]);
-    expect(memoryRecalls).toBe(2);
-    expect(knowledgeSearches).toBe(2);
+    expect(memoryRecalls).toBe(1);
+    expect(knowledgeSearches).toBe(1);
     expect(result.ok).toBe(true);
   });
 });

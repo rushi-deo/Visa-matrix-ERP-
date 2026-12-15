@@ -38,6 +38,7 @@ const validPayloads: Record<string, Record<string, unknown>> = {
   'visa-type.list': { countryId: id },
   'visa-requirements.get': { countryId: id, visaTypeId: id },
   'visa-rules.get': { visaRuleId: id },
+  'visa-rules.list': { search: 'tourist visa', page: 1, limit: 5 },
   'task.get': { taskId: id },
   'task.list': { applicationId: id },
   'workflow.get': { workflowId: id },
@@ -46,6 +47,10 @@ const validPayloads: Record<string, Record<string, unknown>> = {
   'invoice.list': { page: 1, limit: 25 },
   'payment.get': { paymentId: id },
   'payment.list': { applicationId: id, currency: 'INR' },
+  'identity.get': {},
+  'memory.list': {},
+  'memory.store': { recordKey: 'memory-record', content: 'Prior context', tags: ['conversation'] },
+  'memory.delete': { recordKey: 'memory-record' },
 };
 
 afterEach(() => {

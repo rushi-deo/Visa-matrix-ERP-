@@ -4,7 +4,7 @@ Production-ready engineering foundation for the NEXUS AI Platform.
 
 ## Overview
 
-This repository contains the reusable core platform SDK and event platform that future product modules will build on. It intentionally excludes business logic, AI reasoning, workflows, memory logic, knowledge graph implementation, OCR, vector search, and authentication or authorization behavior. The current platform includes a typed Visa Matrix ERP connector boundary; application-specific authentication and authorization remain in the ERP backend.
+This repository contains the reusable NEXUS platform and its Visa Matrix ERP integration. It includes the existing execution pipeline, OpenAI and Anthropic providers, ERP connector, authenticated request context, durable conversation memory, and keyword-based retrieval of Visa Matrix visa requirements. Authentication, organization scope, and ERP permissions remain enforced by the ERP backend.
 
 ## Core SDK
 
@@ -72,25 +72,19 @@ The Event Platform provides framework-only event-driven abstractions:
 - Event middleware hooks
 - Common event metadata and lifecycle types
 
-## Knowledge Architecture
+## Knowledge Retrieval
 
-The Knowledge Platform remains interface-only and is designed for future provider-backed document workflows:
+The knowledge manager supports provider ingestion, indexing, versioned storage, and keyword retrieval. During an authenticated request, NEXUS queries the existing Visa Matrix visa-requirements catalog through the permission-gated `visa-rules.list` integration, indexes matching source records within the verified organization scope, and passes relevant results to the configured AI provider. Responses include the source record ID, title, and source name when available. Documents without an organization scope are not returned to tenant-scoped requests unless explicitly marked public.
 
-- Knowledge manager and registry contracts
-- Knowledge providers, stores, retrievers, and indexers
-- Knowledge documents, chunks, metadata, collections, and queries
-- Knowledge pipeline stages for import, validation, normalization, chunking, indexing, storage, retrieval, versioning, and archival
-- Search abstractions for keyword, semantic, and hybrid search
+## Persistent Conversation Memory
 
-## Memory Architecture
+Authenticated conversation context is stored through the existing ERP Supabase backend, scoped server-side to the verified user and organization. The platform recalls recent records by keyword relevance, stores a redacted prompt context, limits retrieval to 20 unexpired records, and applies a 90-day expiry. Users can delete an individual record through `DELETE /api/v1/memory/:memoryKey`. Provider inputs exclude authorization tokens and internal user/organization identifiers.
 
-The Memory Platform provides framework-only abstractions for platform memory use cases:
+The database migration is [`20261210_nexus_persistent_memory.sql`](../../visa-matrix-backend/backend/supabase/migrations/20261210_nexus_persistent_memory.sql). Review and apply it only in an approved environment; it has not been applied by this implementation.
 
-- Memory manager and registry contracts
-- Memory providers, stores, retrievers, and compressors
-- Memory records, metadata, collections, and snapshots
-- Memory types for session, conversation, user, organization, knowledge, working, long-term, and temporary memory
-- Memory policy abstractions for retention, expiration, compression, encryption, priority, access control, and isolation
+## ERP Authentication and Tools
+
+The NEXUS HTTP API requires a bearer token and verifies it through the ERP `identity.get` integration before execution. ERP reads continue through the existing connector routes and their backend permission checks. The registered read tools cover customers, leads, applications, documents, country and visa catalogs, visa requirements/rules, forms, invoices, payments, tasks, and workflows. `customer.create` remains the only registered write tool and requires explicit confirmation plus the existing ERP permission.
 
 ## Brain Architecture
 

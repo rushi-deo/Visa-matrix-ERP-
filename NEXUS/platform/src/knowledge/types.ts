@@ -6,6 +6,8 @@ export type KnowledgeMetadata = Readonly<{
   id: string;
   version: KnowledgeVersion;
   source?: string;
+  organizationId?: string;
+  visibility?: 'public' | 'organization';
   tags: readonly string[];
   createdAt: string;
   updatedAt: string;
@@ -34,6 +36,7 @@ export type KnowledgeCollection = Readonly<{
 export type KnowledgeQuery = Readonly<{
   text: string;
   collection?: string;
+  organizationId?: string;
   limit?: number;
   offset?: number;
 }>;
@@ -54,7 +57,7 @@ export interface KnowledgeProvider {
 export interface KnowledgeStore {
   register(collection: KnowledgeCollection): Promise<void>;
   import(collection: KnowledgeCollection, documents: readonly KnowledgeDocument[]): Promise<void>;
-  retrieve(id: string): Promise<KnowledgeDocument | undefined>;
+  retrieve(id: string, organizationId?: string): Promise<KnowledgeDocument | undefined>;
   update(document: KnowledgeDocument): Promise<void>;
   delete(id: string): Promise<void>;
   version(documentId: string): Promise<readonly KnowledgeDocument[]>;

@@ -38,12 +38,14 @@ export type MemoryContext = Readonly<{
   subjectId?: string;
   type: MemoryType;
   collection?: string;
+  authorization?: string;
 }>;
 
 export interface MemoryProvider {
   readonly name: string;
   store(record: MemoryRecord, context: MemoryContext): Promise<void>;
   recall(context: MemoryContext): Promise<readonly MemoryRecord[]>;
+  forget?(recordId: string, context: MemoryContext): Promise<void>;
 }
 
 export interface MemoryStore {
@@ -52,7 +54,7 @@ export interface MemoryStore {
   search(query: string, context: MemoryContext): Promise<readonly MemoryRecord[]>;
   archive(recordId: string): Promise<void>;
   summarize(context: MemoryContext): Promise<string>;
-  forget(recordId: string): Promise<void>;
+  forget(recordId: string, context?: MemoryContext): Promise<void>;
   expire(recordId: string): Promise<void>;
   restore(snapshot: MemorySnapshot): Promise<void>;
   version(recordId: string): Promise<readonly MemoryRecord[]>;
@@ -78,7 +80,7 @@ export interface MemoryManager {
   search(query: string, context: MemoryContext): Promise<readonly MemoryRecord[]>;
   archive(recordId: string): Promise<void>;
   summarize(context: MemoryContext): Promise<string>;
-  forget(recordId: string): Promise<void>;
+  forget(recordId: string, context?: MemoryContext): Promise<void>;
   expire(recordId: string): Promise<void>;
   restore(snapshot: MemorySnapshot): Promise<void>;
   version(recordId: string): Promise<readonly MemoryRecord[]>;

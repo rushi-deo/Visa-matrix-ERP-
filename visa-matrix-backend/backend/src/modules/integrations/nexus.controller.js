@@ -16,12 +16,13 @@ import {
   getVisaTypesByCountry,
   getVisaRequirements,
 } from "../visa-catalog/visaCatalog.service.js";
-import { getVisaRule } from "../visaRules/visaRule.service.js";
+import { getVisaRule, getVisaRules } from "../visaRules/visaRule.service.js";
 import { getInvoices, getInvoice } from "../invoices/invoice.service.js";
 import { getApplication, getApplications } from "../applications/application.service.js";
 import { getDocument, getDocuments } from "../documents/document.service.js";
 import { getLead, getAllLeads } from "../leads/lead.service.js";
 import { getCustomers } from "../customers/customer.service.js";
+import { nexusMemoryRepository } from "./nexusMemory.repository.js";
 
 const SAFE_CUSTOMER_FIELDS = [
   "id",
@@ -655,6 +656,113 @@ export const workflowListIntegrationController = asyncHandler(async (req, res) =
   try {
     const data = await getWorkflows(req.body || {}, req.user);
     await auditIntegrationRead(req, "workflow.list", "workflow");
+    return res.status(200).json({
+      success: true,
+      data,
+      requestId: req.requestId,
+      correlationId: req.correlationId,
+    });
+  } catch (error) {
+    throw toSafeIntegrationError(error);
+  }
+});
+
+export const nexusIdentityIntegrationController = asyncHandler(async (req, res) => {
+  if (
+    typeof req.user?.userId !== "string" ||
+    typeof req.user?.organization_id !== "string"
+  ) {
+    throw new ForbiddenError("Authenticated organization context is required.");
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      userId: req.user.userId,
+      organizationId: req.user.organization_id,
+    },
+    requestId: req.requestId,
+    correlationId: req.correlationId,
+  });
+});
+
+const getNexusMemoryOwner = (req) => {
+  const userId = req.user?.userId;
+  const organizationId = req.user?.organization_id;
+  if (
+    typeof userId !== "string" ||
+    typeof organizationId !== "string" ||
+    !userId.trim() ||
+    !organizationId.trim()
+  ) {
+    throw new ForbiddenError("Authenticated organization context is required.");
+  }
+  return { userId, organizationId };
+};
+
+const toNexusMemory = (row) => ({
+  recordKey: row.record_key,
+  content: row.content,
+  tags: row.tags,
+  createdAt: row.created_at,
+});
+
+export const nexusMemoryListIntegrationController = asyncHandler(async (req, res) => {
+  const owner = getNexusMemoryOwner(req);
+  const now = new Date().toISOString();
+  let data;
+  try {
+    data = await nexusMemoryRepository.list(owner, now);
+  } catch {
+    throw new AppError("NEXUS memory is temporarily unavailable.", 503);
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: data.map(toNexusMemory),
+    requestId: req.requestId,
+    correlationId: req.correlationId,
+  });
+});
+
+export const nexusMemoryStoreIntegrationController = asyncHandler(async (req, res) => {
+  const owner = getNexusMemoryOwner(req);
+  const { recordKey, content, tags } = req.body;
+  const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    await nexusMemoryRepository.store(owner, { recordKey, content, tags }, expiresAt);
+  } catch {
+    throw new AppError("NEXUS memory could not be stored.", 503);
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: { stored: true },
+    requestId: req.requestId,
+    correlationId: req.correlationId,
+  });
+});
+
+export const nexusMemoryDeleteIntegrationController = asyncHandler(async (req, res) => {
+  const owner = getNexusMemoryOwner(req);
+  try {
+    await nexusMemoryRepository.delete(owner, req.body.recordKey);
+  } catch {
+    throw new AppError("NEXUS memory could not be deleted.", 503);
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: { deleted: true },
+    requestId: req.requestId,
+    correlationId: req.correlationId,
+  });
+});
+
+export const visaRulesListIntegrationController = asyncHandler(async (req, res) => {
+  try {
+    const data = await getVisaRules(req.body || {});
+    await auditIntegrationRead(req, "visa_rules.list", "visa_requirement");
     return res.status(200).json({
       success: true,
       data,
