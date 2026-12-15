@@ -41,10 +41,10 @@ describe('PASS5 memory & knowledge integration', () => {
     const memoryManager = container.resolve(MemoryManagerToken) as MemoryManager;
     memoryManager.register('working', memProvider);
 
-    // patch knowledge manager search to return a doc
+    // patch knowledge retrieval to return a doc
     const knowledgeManager = container.resolve(KnowledgeManagerToken) as KnowledgeManager;
     let knowledgeSearched = false;
-    knowledgeManager.search = async (_query) => {
+    knowledgeManager.retrieve = async (_query) => {
       knowledgeSearched = true;
       return { isSuccess: true, isFailure: false, value: [{ metadata: { id: 'k1', version: '1', source: 'test', tags: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, title: 'doc', content: 'doc-content' }] };
     };
@@ -67,7 +67,9 @@ describe('PASS5 memory & knowledge integration', () => {
     const ctx = await router.route({ id: 'req-pass5-1', source: 'api' });
 
     const pipeline = createExecutionPipeline();
-    const plan = await pipeline.createPlan(ctx);
+    const memoryContext = await pipeline.loadMemory(ctx);
+    const knowledgeContext = await pipeline.loadKnowledge(memoryContext);
+    const plan = await pipeline.createPlan(knowledgeContext);
 
     // ensure memory recall and knowledge search were invoked
     expect(recallCalled[0]).toBe('req-pass5-1');

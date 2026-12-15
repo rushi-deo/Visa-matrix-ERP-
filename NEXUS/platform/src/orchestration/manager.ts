@@ -120,6 +120,7 @@ export const createRequestCoordinator = (container?: Container): RequestCoordina
         ...request,
         metadata: request.metadata ?? { source: request.source },
       },
+      metadata: request.metadata ?? {},
       runtime,
       brain,
       memory,

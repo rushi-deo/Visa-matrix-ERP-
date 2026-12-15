@@ -1,6 +1,7 @@
-﻿import type { BrainContext } from '../brain/types.js';
+import { randomUUID } from 'node:crypto';
+
+import type { BrainContext } from '../brain/types.js';
 import type { ConnectorManager } from '../connectors/types.js';
-import type { IntegrationExecutionRequest } from '../connectors/types.js';
 import type { EngineManager } from '../engines/core/types.js';
 import type { EventBus } from '../events/event-bus.js';
 import { createContainer } from '../infrastructure/container/container.js';
@@ -21,6 +22,40 @@ const safeJson = (value: unknown): string => {
   } catch {
     return '{}';
   }
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const getVisaKnowledgeRows = (data: unknown): readonly Record<string, unknown>[] => {
+  if (Array.isArray(data) && data.every(isRecord)) return data;
+  if (isRecord(data) && Array.isArray(data.items) && data.items.every(isRecord)) {
+    return data.items;
+  }
+  throw new Error('ERP returned an invalid visa knowledge result');
+};
+
+const createVisaKnowledgeDocument = (
+  row: Record<string, unknown>,
+  organizationId: string,
+): KnowledgeDocument => {
+  if (typeof row.id !== 'string' || typeof row.title !== 'string' || !row.title.trim()) {
+    throw new Error('ERP returned a visa knowledge record without a source reference');
+  }
+  const description = typeof row.description === 'string' ? row.description : '';
+  return {
+    metadata: {
+      id: row.id,
+      version: '1',
+      source: 'visa_requirements',
+      organizationId,
+      tags: ['visa-requirement'],
+      createdAt: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+      updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+    },
+    title: row.title,
+    content: `${row.title}\n${description}${row.is_required === true ? '\nRequired: yes' : ''}`.trim(),
+  };
 };
 
 const createAgentTaskInput = (context: ExecutionContext): NonNullable<AgentTask['input']> => ({
@@ -55,19 +90,17 @@ const getIntegrationFailureDetails = (error: unknown): string => {
 };
 
 const getPlannerRequest = (request: ExecutionRequest): ExecutionRequest => {
-  if (!request.integration?.authorization) {
-    return request;
-  }
-
-  const integration: IntegrationExecutionRequest = {
-    connector: request.integration.connector,
-    request: request.integration.request,
-    ...(request.integration.correlationId
-      ? { correlationId: request.integration.correlationId }
-      : {}),
+  const traceId =
+    typeof request.metadata?.traceId === 'string' && request.metadata.traceId.length <= 200
+      ? request.metadata.traceId
+      : undefined;
+  return {
+    id: request.id,
+    source: request.source,
+    ...(request.correlationId ? { correlationId: request.correlationId } : {}),
+    ...(request.payload ? { payload: request.payload } : {}),
+    ...(traceId ? { metadata: { traceId } } : {}),
   };
-
-  return { ...request, integration };
 };
 
 export interface ExecutionPipeline {
@@ -94,8 +127,26 @@ export const createExecutionPipeline = (): ExecutionPipeline => {
   loadMemory: async (context) => {
     const container = context.runtime.getContext().container;
     const memory = container.resolve(MemoryManagerToken) as MemoryManager;
+    const subjectId =
+      typeof context.metadata?.memorySubjectId === 'string'
+        ? context.metadata.memorySubjectId
+        : context.request.id;
     try {
-      const records = await memory.recall({ type: 'working', subjectId: context.request.id });
+      const query =
+        typeof context.request.payload?.message === 'string'
+          ? context.request.payload.message
+          : '';
+      const memoryContext = {
+        type: 'conversation',
+        subjectId,
+        collection: 'working',
+        ...(typeof context.metadata?.authorization === 'string'
+          ? { authorization: context.metadata.authorization }
+          : {}),
+      } as const;
+      const records = query.trim()
+        ? await memory.search(query, memoryContext)
+        : await memory.recall(memoryContext);
       return {
         ...cloneExecutionContext(context),
         metadata: { ...(context.metadata ?? {}), memory: records },
@@ -111,10 +162,48 @@ export const createExecutionPipeline = (): ExecutionPipeline => {
     const container = context.runtime.getContext().container;
     const knowledge = container.resolve(KnowledgeManagerToken) as KnowledgeManager;
     try {
-      const result = await knowledge.search({ text: safeJson(context.request.payload ?? {}), limit: 5 });
+      const message =
+        typeof context.request.payload?.message === 'string'
+          ? context.request.payload.message
+          : safeJson(context.request.payload ?? {});
+      const organizationId =
+        typeof context.metadata?.nexusOrganizationId === 'string'
+          ? context.metadata.nexusOrganizationId
+          : undefined;
+      const authorization =
+        typeof context.metadata?.authorization === 'string'
+          ? context.metadata.authorization
+          : undefined;
+      if (organizationId && authorization && message.trim()) {
+        const connectors = container.resolve(ConnectorManagerToken) as ConnectorManager;
+        const connector = connectors.get('visa-matrix-backend');
+        if (!connector) throw new Error('Visa Matrix knowledge source is unavailable');
+        const source = await connector.request(
+          {
+            action: 'visa-rules.list',
+            payload: { search: message.slice(0, 200), page: 1, limit: 5 },
+          },
+          {
+            ...(typeof context.requestId === 'string' ? { requestId: context.requestId } : {}),
+            ...(typeof context.correlationId === 'string' ? { correlationId: context.correlationId } : {}),
+            authorization,
+          },
+        );
+        const rows = getVisaKnowledgeRows(source.payload?.data);
+        for (const row of rows) {
+          await knowledge.index(createVisaKnowledgeDocument(row, organizationId));
+        }
+      }
+      const result = await knowledge.retrieve({
+        text: message,
+        limit: 5,
+        ...(organizationId ? { organizationId } : {}),
+      });
       return {
         ...cloneExecutionContext(context),
-        metadata: { ...(context.metadata ?? {}), knowledge: result.isSuccess ? result.value : [] },
+        metadata: result.isSuccess
+          ? { ...(context.metadata ?? {}), knowledge: result.value }
+          : { ...(context.metadata ?? {}), knowledgeUnavailable: true },
       };
     } catch {
       return {
@@ -125,23 +214,10 @@ export const createExecutionPipeline = (): ExecutionPipeline => {
   },
   createPlan: async (context) => {
     const container = context.runtime.getContext().container;
-    const memory = container.resolve(MemoryManagerToken) as MemoryManager;
-    const knowledge = container.resolve(KnowledgeManagerToken) as KnowledgeManager;
-
-    let memRecords: readonly MemoryRecord[] = [];
-    try {
-      memRecords = await memory.recall({ type: 'working', subjectId: context.request.id });
-    } catch {
-      memRecords = [];
-    }
-
-    let knowledgeDocs: readonly KnowledgeDocument[] = [];
-    try {
-      const result = await knowledge.search({ text: safeJson(context.request.payload ?? {}), limit: 5 });
-      knowledgeDocs = result.isSuccess ? (result.value as readonly KnowledgeDocument[]) : [];
-    } catch {
-      knowledgeDocs = [];
-    }
+    const memRecords =
+      (context.metadata?.memory as readonly MemoryRecord[] | undefined) ?? [];
+    const knowledgeDocs =
+      (context.metadata?.knowledge as readonly KnowledgeDocument[] | undefined) ?? [];
 
     const enhancedContext: ExecutionContext = {
       ...cloneExecutionContext(context),
@@ -454,23 +530,45 @@ export const createExecutionPipeline = (): ExecutionPipeline => {
 
     try {
       const memory = container.resolve(MemoryManagerToken) as MemoryManager;
+      const subjectId =
+        typeof context.metadata?.memorySubjectId === 'string'
+          ? context.metadata.memorySubjectId
+          : context.request.id;
+      const prompt =
+        typeof context.request.payload?.message === 'string'
+          ? context.request.payload.message
+          : '';
+      const safePrompt = prompt
+        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
+        .replace(/\b(?:passport|passport number|passport no\.?)\s*[:#-]?\s*[A-Z0-9-]{5,20}\b/gi, '[redacted-passport]')
+        .replace(/\b(?:aadhaar|aadhar|national id)\s*(?:number|no\.?)?\s*[:#-]?\s*[A-Z0-9-]{6,20}\b/gi, '[redacted-id]')
+        .replace(/\b(?:date of birth|birth date|dob)\s*[:#=-]?\s*\d{1,4}[/. -]\d{1,2}[/. -]\d{1,4}\b/gi, '[redacted-date]')
+        .replace(/\b(?:\+?\d[\d\s().-]{7,}\d)\b/g, '[redacted-phone]')
+        .slice(0, 2_000);
       const record = {
         metadata: {
-          id: `${context.requestId}:execution:${plan.id}`,
+          id: randomUUID(),
           version: '1',
-          type: 'working' as MemoryType,
+          type: 'conversation' as MemoryType,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          tags: [] as readonly string[],
+          tags: ['conversation'] as readonly string[],
         },
         content: safeJson({
-          requestId: context.requestId,
-          planId: plan.id,
-          ok: allOk,
-          steps: plan.steps,
+          message: safePrompt,
         }),
       } as const;
-      await memory.store(record, { type: 'working', subjectId: context.request.id, collection: 'working' });
+      await memory.store(record, {
+        type: 'conversation',
+        subjectId,
+        collection: 'working',
+        ...(typeof context.metadata?.authorization === 'string'
+          ? { authorization: context.metadata.authorization }
+          : {}),
+      });
+      if (typeof context.metadata?.authorization === 'string') {
+        executionPayload = { ...(executionPayload ?? {}), memoryKey: record.metadata.id };
+      }
     } catch {
       allOk = false;
       executionDetails ??= 'execution result could not be persisted to memory';

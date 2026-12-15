@@ -115,7 +115,7 @@ export const getUserEffectivePermissions = async (
   const roleResult = role
     ? await supabase
         .from("role_permissions")
-        .select("permissions(id, name, description, module, action)")
+        .select("permissions(id, name)")
         .eq("role_id", role.id)
     : { data: [], error: null };
 

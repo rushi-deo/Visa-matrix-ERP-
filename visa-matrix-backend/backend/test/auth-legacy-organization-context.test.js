@@ -15,11 +15,10 @@ test("legacy login context is limited to approved users and database-backed role
   let currentUserId = approvedUserId;
   let includeNullOrganizationId = false;
   let roleAssignees = [approvedUserId];
+  let rolePermissionSelect;
   const permissions = [{
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     name: "applications:view",
-    module: "applications",
-    action: "view",
   }];
 
   const server = createServer((request, response) => {
@@ -79,6 +78,20 @@ test("legacy login context is limited to approved users and database-backed role
     }
 
     if (url.pathname === "/rest/v1/role_permissions") {
+      rolePermissionSelect = url.searchParams.get("select");
+      const selectedColumns = rolePermissionSelect
+        ?.match(/^permissions\((.*)\)$/)?.[1]
+        .split(",")
+        .map((column) => column.trim());
+      if (selectedColumns?.join(",") !== "id,name") {
+        response.writeHead(400);
+        response.end(JSON.stringify({
+          code: "42703",
+          message: "column permissions_1.module does not exist",
+        }));
+        return;
+      }
+
       response.writeHead(200);
       response.end(JSON.stringify(
         permissions.map((permission) => ({ permissions: permission })),
@@ -107,6 +120,13 @@ test("legacy login context is limited to approved users and database-backed role
   assert.equal(result.user.organization_id, organizationId);
   assert.equal(result.user.role, "Employee");
   assert.deepEqual(result.user.permissions, ["applications:view"]);
+  assert.deepEqual(
+    rolePermissionSelect
+      ?.match(/^permissions\((.*)\)$/)?.[1]
+      .split(",")
+      .map((column) => column.trim()),
+    ["id", "name"],
+  );
 
   roleAssignees = [approvedUserId, secondApprovedUserId];
   const { getUserEffectivePermissions } = await import(

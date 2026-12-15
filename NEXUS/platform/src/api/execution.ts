@@ -3,6 +3,7 @@ import { createRequestCoordinator } from '../orchestration/manager.js';
 import { createExecutionPipeline } from '../orchestration/pipeline.js';
 import type { ExecutionPlan, ExecutionRequest } from '../orchestration/types.js';
 import { createBootstrap } from '../runtime/bootstrap.js';
+import type { PlatformRuntime } from '../runtime/types.js';
 
 export type NexusRequest = Readonly<{
   id?: string;
@@ -21,11 +22,29 @@ export type NexusResponse = Readonly<{
   requestId: string;
   plan?: ExecutionPlan;
   result?: unknown;
+  sources?: readonly Readonly<{ id: string; title: string; source?: string }>[];
   error?: Readonly<{ message: string }>;
 }>;
 
 const isValidRequest = (request: NexusRequest): boolean =>
   typeof request?.message === 'string' && request.message.trim().length > 0;
+
+let runtimePromise: Promise<PlatformRuntime> | undefined;
+
+export const getPersistentRuntime = (): Promise<PlatformRuntime> => {
+  if (!runtimePromise) {
+    runtimePromise = createBootstrap().bootstrap();
+  }
+  return runtimePromise;
+};
+
+export const resetPersistentRuntime = async (): Promise<void> => {
+  if (runtimePromise) {
+    const runtime = await runtimePromise;
+    await runtime.shutdown();
+  }
+  runtimePromise = undefined;
+};
 
 export const executeNexusRequest = async (request: NexusRequest): Promise<NexusResponse> => {
   const requestId = typeof request?.id === 'string' && request.id.trim().length > 0
@@ -52,7 +71,7 @@ export const executeNexusRequest = async (request: NexusRequest): Promise<NexusR
   };
 
   try {
-    const runtime = await createBootstrap().bootstrap();
+    const runtime = await getPersistentRuntime();
     const context = await createRequestCoordinator(runtime.getContext().container).route(executionRequest);
     const pipeline = createExecutionPipeline();
     const builtContext = await pipeline.buildContext(context);
@@ -72,6 +91,14 @@ export const executeNexusRequest = async (request: NexusRequest): Promise<NexusR
       requestId,
       plan,
       result,
+      sources: ((knowledgeContext.metadata?.knowledge as readonly {
+        metadata: { id: string; source?: string };
+        title: string;
+      }[] | undefined) ?? []).map((document) => ({
+        id: document.metadata.id,
+        title: document.title,
+        ...(document.metadata.source ? { source: document.metadata.source } : {}),
+      })),
     };
   } catch (error) {
     return {

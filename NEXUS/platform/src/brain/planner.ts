@@ -32,21 +32,52 @@ const ensurePlanShape = (value: unknown): ExecutionPlan => {
 
 export const createBrainPlanner = (manager: ProviderManager, _toolManager?: ToolManager) => {
   return async (context: ExecutionContext): Promise<ExecutionPlan> => {
+    const provider = typeof context.metadata?.provider === 'string'
+      ? context.metadata.provider
+      : undefined;
     const request: ProviderRequest = {
       model: plannerModel,
       input: JSON.stringify({
         request: context.request,
-        metadata: context.metadata ?? {},
+        ...(provider ? { metadata: { provider } } : {}),
         memory: context.metadata?.memory ?? [],
         knowledge: context.metadata?.knowledge ?? [],
       }),
     };
 
-    const provider = manager.select(request);
-    const response = await provider.request(request);
+    let providerError: unknown;
+    let response;
+    const preferredName = provider;
 
-    if (!response.ok || !response.output) {
-      throw new Error('planner: provider failed');
+    try {
+      const provider = preferredName
+        ? manager.get(preferredName)
+        : undefined;
+      if (preferredName && !provider) {
+        throw new Error(`Unknown provider: ${preferredName}`);
+      }
+      response = await (provider ?? manager.select(request)).request(request);
+    } catch (error) {
+      providerError = error;
+      const fallback =
+        preferredName === 'openai'
+          ? manager.get('anthropic')
+          : preferredName === 'anthropic'
+            ? manager.get('openai')
+            : manager.get('openai') ?? manager.get('anthropic');
+      if (fallback) {
+        try {
+          response = await fallback.request(request);
+        } catch (fallbackError) {
+          providerError = fallbackError;
+        }
+      }
+    }
+
+    if (!response?.ok || !response.output) {
+      throw providerError instanceof Error
+        ? new Error(`planner: provider failed: ${providerError.message}`)
+        : new Error('planner: provider failed');
     }
 
     try {

@@ -1,6 +1,7 @@
 ﻿import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { executeNexusRequest } from '../src/api/execution.js';
+import { executeNexusRequest, getPersistentRuntime, resetPersistentRuntime } from '../src/api/execution.js';
+import { ToolManagerToken } from '../src/infrastructure/container/service-tokens.js';
 
 const originalEnv = process.env;
 const originalFetch = globalThis.fetch;
@@ -18,12 +19,57 @@ const configureProvider = (outputs: string[]) => {
   return inputs;
 };
 
-afterEach(() => {
+afterEach(async () => {
   process.env = originalEnv;
   globalThis.fetch = originalFetch;
+  await resetPersistentRuntime();
 });
 
 describe('NEXUS public execution API', () => {
+  it('registers the ERP read tools and keeps the customer write tool confirmation-gated', async () => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'testing',
+      VISA_MATRIX_ERP_BASE_URL: 'http://erp.example.test',
+      NEXUS_INTERNAL_TOKEN: 'test-internal-token',
+    };
+    const runtime = await getPersistentRuntime();
+    const tools = runtime.getContext().container.resolve(ToolManagerToken);
+
+    for (const action of [
+      'customer.get',
+      'customer.list',
+      'application.get',
+      'application.list',
+      'document.get',
+      'document.list',
+      'lead.get',
+      'lead.list',
+      'country.list',
+      'visa-type.list',
+      'visa-requirements.get',
+      'visa-rules.get',
+      'form.list',
+      'form.get',
+      'form.getByCountryVisa',
+      'invoice.get',
+      'invoice.list',
+      'payment.get',
+      'payment.list',
+      'task.get',
+      'task.list',
+      'workflow.get',
+      'workflow.list',
+    ]) {
+      expect(tools.discover(action), action).toBeDefined();
+    }
+
+    expect(tools.discover('customer.create')).toMatchObject({
+      kind: 'write',
+      requiresConfirmation: true,
+    });
+  });
+
   it('executes a specialized agent and exposes its useful result', async () => {
     const inputs = configureProvider([
       JSON.stringify({ id: 'plan', steps: ['research-agent'] }),
