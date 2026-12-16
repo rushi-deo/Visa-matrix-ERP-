@@ -1,0 +1,902 @@
+﻿
+==================================================
+FILE: 20260406_extend_invoices_for_visa_pricing.sql
+==================================================
+alter table public.invoices add column if not exists country text;
+alter table public.invoices add column if not exists visa_type text;
+alter table public.invoices add column if not exists govt_fee numeric(12, 2);
+alter table public.invoices add column if not exists service_fee numeric(12, 2);
+alter table public.invoices add column if not exists consultation_fee numeric(12, 2);
+alter table public.invoices add column if not exists gst_percent numeric(12, 2);
+alter table public.invoices add column if not exists gst_amount numeric(12, 2);
+
+
+==================================================
+FILE: 20260406_visa_fees_import_access.sql
+==================================================
+grant usage on schema public to anon, authenticated, service_role;
+
+grant all on table public.visa_fees_import to service_role;
+grant select on table public.visa_fees_import to anon, authenticated;
+
+alter table public.visa_fees_import disable row level security;
+
+notify pgrst, 'reload schema';
+
+select 'Diagnostic' as status, count(*) as total_rows
+from public.visa_fees_import;
+
+
+==================================================
+FILE: 20260427_backend_standardization_audit_state.sql
+==================================================
+create table if not exists public.application_status_history (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+  from_status text,
+  to_status text not null,
+  changed_by uuid references public.users(id) on update cascade on delete set null,
+  reason text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create table if not exists public.application_events (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.applications(id) on update cascade on delete cascade,
+  event_type text not null,
+  actor_id uuid references public.users(id) on update cascade on delete set null,
+  title text not null,
+  description text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create table if not exists public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references public.users(id) on update cascade on delete set null,
+  action text not null,
+  entity_type text not null,
+  entity_id uuid,
+  request_id text,
+  ip_address inet,
+  user_agent text,
+  before jsonb,
+  after jsonb,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.applications
+  add column if not exists status text not null default 'draft';
+
+alter table public.applications
+  add column if not exists application_status text not null default 'draft';
+
+update public.applications
+set status = case lower(coalesce(status, application_status, 'draft'))
+  when 'created' then 'draft'
+  when 'submitted' then 'submitted'
+  when 'processing' then 'embassy_processing'
+  when 'approved' then 'approved'
+  when 'rejected' then 'rejected'
+  when 'documents_pending' then 'documents_pending'
+  when 'payment_pending' then 'payment_pending'
+  when 'payment_confirmed' then 'payment_confirmed'
+  else 'draft'
+end
+where status is null
+   or lower(status) not in (
+      'draft',
+      'submitted',
+      'payment_pending',
+      'payment_confirmed',
+      'documents_pending',
+      'documents_uploaded',
+      'document_review',
+      'additional_docs_required',
+      'ready_for_submission',
+      'submitted_to_embassy',
+      'embassy_processing',
+      'approved',
+      'rejected',
+      'withdrawn',
+      'closed'
+   )
+   or status <> lower(status);
+
+update public.applications
+set application_status = status
+where application_status is null
+   or application_status <> status;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'applications_status_standard_check'
+  ) then
+    alter table public.applications
+      add constraint applications_status_standard_check
+      check (
+        status in (
+          'draft',
+          'submitted',
+          'payment_pending',
+          'payment_confirmed',
+          'documents_pending',
+          'documents_uploaded',
+          'document_review',
+          'additional_docs_required',
+          'ready_for_submission',
+          'submitted_to_embassy',
+          'embassy_processing',
+          'approved',
+          'rejected',
+          'withdrawn',
+          'closed'
+        )
+      );
+  end if;
+end $$;
+
+create index if not exists application_status_history_application_created_idx
+  on public.application_status_history (application_id, created_at desc);
+
+create index if not exists application_events_application_created_idx
+  on public.application_events (application_id, created_at desc);
+
+create index if not exists application_events_type_created_idx
+  on public.application_events (event_type, created_at desc);
+
+create index if not exists audit_logs_entity_created_idx
+  on public.audit_logs (entity_type, entity_id, created_at desc);
+
+create index if not exists audit_logs_actor_created_idx
+  on public.audit_logs (actor_id, created_at desc);
+
+create index if not exists applications_country_visa_idx
+  on public.applications (country_id, visa_type_id);
+
+create index if not exists applications_status_created_idx
+  on public.applications (status, created_at desc);
+
+create index if not exists documents_application_status_idx
+  on public.documents (application_id, status);
+
+create index if not exists payments_application_status_idx
+  on public.payments (application_id, payment_status);
+
+create index if not exists tasks_assignee_status_due_idx
+  on public.tasks (assigned_to, status, due_date);
+
+create index if not exists visa_types_country_id_idx
+  on public.visa_types (country_id);
+
+create index if not exists visa_requirements_country_visa_idx
+  on public.visa_requirements (country_id, visa_type_id);
+
+alter table public.application_status_history enable row level security;
+alter table public.application_events enable row level security;
+alter table public.audit_logs enable row level security;
+
+grant select, insert on table public.application_status_history to authenticated;
+grant select, insert on table public.application_events to authenticated;
+grant insert on table public.audit_logs to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'application_status_history'
+      and policyname = 'application_status_history_authenticated_read'
+  ) then
+    create policy application_status_history_authenticated_read
+      on public.application_status_history
+      for select
+      to authenticated
+      using (true);
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'application_events'
+      and policyname = 'application_events_authenticated_read'
+  ) then
+    create policy application_events_authenticated_read
+      on public.application_events
+      for select
+      to authenticated
+      using (true);
+  end if;
+end $$;
+
+
+==================================================
+FILE: 20260427_visa_type_requirements_select_policy.sql
+==================================================
+do $$
+begin
+  if to_regclass('public.visa_type') is not null then
+    execute 'alter table public.visa_type enable row level security';
+    execute 'grant select on table public.visa_type to anon, authenticated';
+
+    if not exists (
+      select 1
+      from pg_policies
+      where schemaname = 'public'
+        and tablename = 'visa_type'
+        and policyname = 'visa_type_select_policy'
+    ) then
+      execute 'create policy visa_type_select_policy on public.visa_type for select to anon, authenticated using (true)';
+    end if;
+  end if;
+
+  if to_regclass('public.requirements') is not null then
+    execute 'alter table public.requirements enable row level security';
+    execute 'grant select on table public.requirements to anon, authenticated';
+
+    if not exists (
+      select 1
+      from pg_policies
+      where schemaname = 'public'
+        and tablename = 'requirements'
+        and policyname = 'requirements_select_policy'
+    ) then
+      execute 'create policy requirements_select_policy on public.requirements for select to anon, authenticated using (true)';
+    end if;
+  end if;
+end $$;
+
+
+==================================================
+FILE: 20260518_create_profiles_table.sql
+==================================================
+-- Create profiles table if it doesn't exist
+-- This table is used by the authentication system for storing user profile data
+
+create table if not exists public.profiles (
+  id uuid primary key,
+  auth_user_id uuid,
+  full_name text,
+  email text unique,
+  phone text,
+  role text default 'user',
+  is_active boolean default true,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+-- Create index for email lookups (for faster queries during login)
+create unique index if not exists profiles_email_idx on public.profiles (email);
+
+-- Enable updated_at trigger
+select public.ensure_updated_at_trigger('set_profiles_updated_at', 'public.profiles');
+
+-- Note: Admin user in Supabase Auth should be created using the seed script
+-- This migration creates the table structure only.
+-- Use: npm run seed:admin
+
+
+
+==================================================
+FILE: 20260518_enterprise_rbac_admin.sql
+==================================================
+-- Enterprise RBAC admin support
+-- Adds organizations, user status, organization ownership, and standard ERP
+-- permissions used by the dynamic admin settings panel.
+
+create table if not exists public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  slug text unique,
+  status text not null default 'active',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+select public.ensure_updated_at_trigger('set_organizations_updated_at', 'public.organizations');
+
+insert into public.organizations (name, slug)
+values ('Visa Matrix', 'visa-matrix')
+on conflict (name) do nothing;
+
+alter table public.profiles add column if not exists organization_id uuid;
+alter table public.profiles add column if not exists is_active boolean not null default true;
+alter table public.profiles add column if not exists status text not null default 'active';
+
+select public.add_constraint_if_absent(
+  'profiles_organization_fk',
+  'alter table public.profiles add constraint profiles_organization_fk foreign key (organization_id) references public.organizations(id) on delete set null'
+);
+
+update public.profiles
+set organization_id = coalesce(
+  organization_id,
+  (select id from public.organizations where slug = 'visa-matrix' limit 1)
+)
+where organization_id is null;
+
+insert into public.permissions (name, description, module, action)
+values
+  ('dashboard:view', 'View dashboard', 'dashboard', 'view'),
+  ('customers:view', 'View customers', 'customers', 'view'),
+  ('customers:create', 'Create customers', 'customers', 'create'),
+  ('customers:edit', 'Edit customers', 'customers', 'edit'),
+  ('customers:delete', 'Delete customers', 'customers', 'delete'),
+  ('customers:approve', 'Approve customer changes', 'customers', 'approve'),
+  ('countries:view', 'View countries and visa rules', 'countries', 'view'),
+  ('countries:create', 'Create countries and visa rules', 'countries', 'create'),
+  ('countries:edit', 'Edit countries and visa rules', 'countries', 'edit'),
+  ('countries:delete', 'Delete countries and visa rules', 'countries', 'delete'),
+  ('countries:approve', 'Approve country and visa rule changes', 'countries', 'approve'),
+  ('invoicing:view', 'View invoices and billing', 'invoicing', 'view'),
+  ('invoicing:create', 'Create invoices and billing records', 'invoicing', 'create'),
+  ('invoicing:edit', 'Edit invoices and billing records', 'invoicing', 'edit'),
+  ('invoicing:delete', 'Delete invoices and billing records', 'invoicing', 'delete'),
+  ('invoicing:approve', 'Approve invoices and billing records', 'invoicing', 'approve'),
+  ('hr:view', 'View HR workspace', 'hr', 'view'),
+  ('hr:create', 'Create HR records', 'hr', 'create'),
+  ('hr:edit', 'Edit HR records', 'hr', 'edit'),
+  ('hr:delete', 'Delete HR records', 'hr', 'delete'),
+  ('hr:approve', 'Approve HR workflows', 'hr', 'approve'),
+  ('notifications:view', 'View notifications and communications', 'notifications', 'view'),
+  ('notifications:create', 'Create notifications and communications', 'notifications', 'create'),
+  ('notifications:edit', 'Edit notifications and communications', 'notifications', 'edit'),
+  ('notifications:delete', 'Delete notifications and communications', 'notifications', 'delete'),
+  ('notifications:approve', 'Approve notifications and communications', 'notifications', 'approve'),
+  ('audit_logs:view', 'View audit logs', 'audit_logs', 'view'),
+  ('reports:view', 'View reports', 'reports', 'view'),
+  ('reports:create', 'Create reports', 'reports', 'create'),
+  ('reports:edit', 'Edit reports', 'reports', 'edit'),
+  ('reports:delete', 'Delete reports', 'reports', 'delete'),
+  ('reports:approve', 'Approve reports', 'reports', 'approve'),
+  ('settings:view', 'View admin settings', 'settings', 'view'),
+  ('settings:create', 'Create admin settings records', 'settings', 'create'),
+  ('settings:edit', 'Edit roles and permissions', 'settings', 'edit'),
+  ('settings:delete', 'Delete admin settings records', 'settings', 'delete'),
+  ('settings:approve', 'Approve admin settings changes', 'settings', 'approve'),
+  ('visa_questions:view', 'View visa question flows', 'visa_questions', 'view'),
+  ('visa_questions:create', 'Create visa question flows', 'visa_questions', 'create'),
+  ('visa_questions:edit', 'Edit visa question flows', 'visa_questions', 'edit'),
+  ('visa_questions:delete', 'Delete visa question flows', 'visa_questions', 'delete'),
+  ('visa_questions:approve', 'Approve visa question flows', 'visa_questions', 'approve'),
+  ('tasks:view', 'View tasks', 'tasks', 'view'),
+  ('tasks:create', 'Create tasks', 'tasks', 'create'),
+  ('tasks:edit', 'Edit tasks', 'tasks', 'edit'),
+  ('tasks:delete', 'Delete tasks', 'tasks', 'delete'),
+  ('tasks:approve', 'Approve tasks', 'tasks', 'approve'),
+  ('workflow:view', 'View workflow automation', 'workflow', 'view'),
+  ('workflow:create', 'Create workflow automation', 'workflow', 'create'),
+  ('workflow:edit', 'Edit workflow automation', 'workflow', 'edit'),
+  ('workflow:delete', 'Delete workflow automation', 'workflow', 'delete'),
+  ('workflow:approve', 'Approve workflow automation', 'workflow', 'approve')
+on conflict (name) do update
+set
+  description = excluded.description,
+  module = excluded.module,
+  action = excluded.action;
+
+-- Keep legacy and enterprise module names in sync where the product UI uses
+-- grouped labels.
+insert into public.permissions (name, description, module, action)
+select replace(name, 'invoicing:', 'invoices:'), description, 'invoices', action
+from public.permissions
+where module = 'invoicing'
+on conflict (name) do nothing;
+
+insert into public.permissions (name, description, module, action)
+select replace(name, 'notifications:', 'communications:'), description, 'communications', action
+from public.permissions
+where module = 'notifications'
+on conflict (name) do nothing;
+
+-- Seed admin-like roles with full settings access when present.
+insert into public.role_permissions (role_id, permission_id)
+select roles.id, permissions.id
+from public.roles
+cross join public.permissions
+where lower(roles.name) in ('admin', 'super admin', 'super_admin')
+on conflict (role_id, permission_id) do nothing;
+
+
+==================================================
+FILE: 20260908_audit_contract.sql
+==================================================
+-- Reconcile the existing audit table additively for the ERP integration boundary.
+
+BEGIN;
+
+ALTER TABLE public.audit_logs
+  ADD COLUMN IF NOT EXISTS organization_id uuid,
+  ADD COLUMN IF NOT EXISTS email text,
+  ADD COLUMN IF NOT EXISTS user_agent text,
+  ADD COLUMN IF NOT EXISTS resource_type text,
+  ADD COLUMN IF NOT EXISTS resource_id text,
+  ADD COLUMN IF NOT EXISTS before jsonb,
+  ADD COLUMN IF NOT EXISTS after jsonb,
+  ADD COLUMN IF NOT EXISTS old_values jsonb,
+  ADD COLUMN IF NOT EXISTS new_values jsonb,
+  ADD COLUMN IF NOT EXISTS status text DEFAULT 'completed',
+  ADD COLUMN IF NOT EXISTS error_message text,
+  ADD COLUMN IF NOT EXISTS request_id text,
+  ADD COLUMN IF NOT EXISTS correlation_id text,
+  ADD COLUMN IF NOT EXISTS actor_type text,
+  ADD COLUMN IF NOT EXISTS actor_id uuid,
+  ADD COLUMN IF NOT EXISTS service_name text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'audit_logs_organization_fk'
+      AND conrelid = 'public.audit_logs'::regclass
+  ) THEN
+    ALTER TABLE public.audit_logs
+      ADD CONSTRAINT audit_logs_organization_fk
+      FOREIGN KEY (organization_id)
+      REFERENCES public.organizations(id)
+      ON UPDATE CASCADE
+      ON DELETE SET NULL;
+  END IF;
+END;
+$$;
+
+CREATE INDEX IF NOT EXISTS audit_logs_organization_created_idx
+  ON public.audit_logs (organization_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS audit_logs_request_idx
+  ON public.audit_logs (request_id);
+
+CREATE INDEX IF NOT EXISTS audit_logs_correlation_idx
+  ON public.audit_logs (correlation_id);
+
+COMMIT;
+
+==================================================
+FILE: 20260908_customer_organization_ownership.sql
+==================================================
+-- Establish customer organization ownership without inventing legacy ownership.
+
+BEGIN;
+
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS organization_id uuid;
+
+CREATE TABLE IF NOT EXISTS public.customer_ownership_quarantine (
+  customer_id uuid PRIMARY KEY,
+  reason text NOT NULL,
+  detected_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT customer_ownership_quarantine_customer_fk
+    FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE CASCADE
+);
+
+-- The customer-to-profile relationship is the only trusted existing path to
+-- an organization: customers.user_id references profiles.id.
+UPDATE public.customers AS customer
+SET organization_id = profile.organization_id
+FROM public.profiles AS profile
+WHERE customer.organization_id IS NULL
+  AND customer.user_id = profile.id
+  AND profile.organization_id IS NOT NULL;
+
+INSERT INTO public.customer_ownership_quarantine (customer_id, reason)
+SELECT
+  customer.id,
+  CASE
+    WHEN customer.user_id IS NULL THEN 'Customer has no linked profile.'
+    WHEN profile.id IS NULL THEN 'Linked customer profile does not exist.'
+    WHEN profile.organization_id IS NULL THEN 'Linked customer profile has no organization.'
+    ELSE 'Customer organization ownership is unresolved.'
+  END
+FROM public.customers AS customer
+LEFT JOIN public.profiles AS profile ON profile.id = customer.user_id
+WHERE customer.organization_id IS NULL
+ON CONFLICT (customer_id) DO NOTHING;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'customers_organization_fk'
+      AND conrelid = 'public.customers'::regclass
+  ) THEN
+    ALTER TABLE public.customers
+      ADD CONSTRAINT customers_organization_fk
+      FOREIGN KEY (organization_id)
+      REFERENCES public.organizations(id)
+      ON UPDATE CASCADE
+      ON DELETE RESTRICT;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'customers_organization_required'
+      AND conrelid = 'public.customers'::regclass
+  ) THEN
+    ALTER TABLE public.customers
+      ADD CONSTRAINT customers_organization_required
+      CHECK (organization_id IS NOT NULL) NOT VALID;
+  END IF;
+END;
+$$;
+
+CREATE INDEX IF NOT EXISTS customers_organization_id_idx
+  ON public.customers (organization_id);
+
+COMMIT;
+
+==================================================
+FILE: 20261123_form_configs_and_nexus_permissions.sql
+==================================================
+-- Forward-only repair for the canonical dynamic form table and Nexus read
+-- permissions. This migration is a draft until the live schema is inspected.
+-- It deliberately does not copy legacy form_schemas rows: catalog-name
+-- matching must be reviewed against the live country/visa catalogs first.
+
+BEGIN;
+
+DO $$
+DECLARE
+  country_id_type text;
+  visa_type_id_type text;
+BEGIN
+  IF to_regclass('public.countries') IS NULL OR to_regclass('public.visa_types') IS NULL THEN
+    RAISE EXCEPTION 'Cannot create form_configs before countries and visa_types are present.';
+  END IF;
+
+  SELECT data_type INTO country_id_type
+  FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'countries' AND column_name = 'id';
+  SELECT data_type INTO visa_type_id_type
+  FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'visa_types' AND column_name = 'id';
+
+  IF country_id_type <> 'uuid' OR visa_type_id_type <> 'uuid' THEN
+    RAISE EXCEPTION 'Cannot create form_configs: country and visa type IDs must be UUIDs.';
+  END IF;
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS public.form_configs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  country_id uuid NOT NULL REFERENCES public.countries(id) ON DELETE RESTRICT,
+  visa_type_id uuid NOT NULL REFERENCES public.visa_types(id) ON DELETE RESTRICT,
+  name text NOT NULL,
+  form_schema jsonb NOT NULL,
+  version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+  created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  CONSTRAINT form_configs_country_visa_version_unique UNIQUE (country_id, visa_type_id, version)
+);
+
+DO $$
+DECLARE
+  required_column text;
+BEGIN
+  FOREACH required_column IN ARRAY ARRAY[
+    'id', 'country_id', 'visa_type_id', 'name', 'form_schema',
+    'version', 'status', 'created_at', 'updated_at'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'form_configs'
+        AND column_name = required_column
+    ) THEN
+      RAISE EXCEPTION 'Existing public.form_configs is missing required column %; reconcile it before applying this migration.', required_column;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+CREATE INDEX IF NOT EXISTS form_configs_country_visa_status_idx
+  ON public.form_configs (country_id, visa_type_id, status, version DESC);
+
+ALTER TABLE public.form_configs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS form_configs_published_read ON public.form_configs;
+CREATE POLICY form_configs_published_read
+  ON public.form_configs
+  FOR SELECT
+  TO anon, authenticated
+  USING (status = 'published');
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON public.form_configs FROM anon, authenticated;
+GRANT SELECT ON public.form_configs TO anon, authenticated;
+
+DO $$
+DECLARE
+  has_org_column boolean;
+BEGIN
+  IF to_regclass('public.permissions') IS NULL
+     OR to_regclass('public.roles') IS NULL
+     OR to_regclass('public.role_permissions') IS NULL THEN
+    RAISE EXCEPTION 'Nexus permission repair requires permissions, roles, and role_permissions tables.';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'permissions'
+      AND column_name = 'organization_id'
+  ) INTO has_org_column;
+
+  IF has_org_column THEN
+    IF to_regclass('public.organizations') IS NULL
+       OR NOT EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'roles'
+           AND column_name = 'organization_id'
+       ) THEN
+      RAISE EXCEPTION 'Organization-scoped permission repair requires organizations and roles.organization_id.';
+    END IF;
+
+    EXECUTE $seed$
+      INSERT INTO public.permissions (organization_id, name, description, module, action)
+      SELECT org.id, permission.name, permission.description, permission.module, 'view'
+      FROM public.organizations AS org
+      CROSS JOIN (VALUES
+        ('leads:view', 'View leads', 'leads'),
+        ('visa_types:view', 'View visa types', 'visa_types'),
+        ('visa_requirements:view', 'View visa requirements', 'visa_requirements'),
+        ('forms:view', 'View published forms', 'forms')
+      ) AS permission(name, description, module)
+      ON CONFLICT DO NOTHING
+    $seed$;
+
+    EXECUTE $assign$
+      INSERT INTO public.role_permissions (role_id, permission_id)
+      SELECT role_row.id, permission_row.id
+      FROM public.roles AS role_row
+      JOIN public.permissions AS permission_row
+        ON permission_row.organization_id = role_row.organization_id
+      WHERE lower(role_row.name) IN ('admin', 'super admin', 'superadmin')
+         OR (lower(role_row.name) = 'visa officer'
+             AND permission_row.name IN ('leads:view', 'visa_types:view', 'visa_requirements:view', 'forms:view'))
+      ON CONFLICT DO NOTHING
+    $assign$;
+  ELSE
+    EXECUTE $seed$
+      INSERT INTO public.permissions (name, description, module, action)
+      VALUES
+        ('leads:view', 'View leads', 'leads', 'view'),
+        ('visa_types:view', 'View visa types', 'visa_types', 'view'),
+        ('visa_requirements:view', 'View visa requirements', 'visa_requirements', 'view'),
+        ('forms:view', 'View published forms', 'forms', 'view')
+      ON CONFLICT DO NOTHING
+    $seed$;
+
+    EXECUTE $assign$
+      INSERT INTO public.role_permissions (role_id, permission_id)
+      SELECT role_row.id, permission_row.id
+      FROM public.roles AS role_row
+      CROSS JOIN public.permissions AS permission_row
+      WHERE lower(role_row.name) IN ('admin', 'super admin', 'superadmin')
+         OR (lower(role_row.name) = 'visa officer'
+             AND permission_row.name IN ('leads:view', 'visa_types:view', 'visa_requirements:view', 'forms:view'))
+      ON CONFLICT DO NOTHING
+    $assign$;
+  END IF;
+END;
+$$;
+
+COMMIT;
+
+
+==================================================
+FILE: 20261123_private_document_storage.sql
+==================================================
+-- Make the existing visa-documents bucket private and remove only the four
+-- unrestricted public policies created by the legacy core migration.
+-- Do not apply until the live project has been inspected and approved.
+
+BEGIN;
+
+DO $$
+BEGIN
+  IF to_regclass('storage.buckets') IS NULL OR to_regclass('storage.objects') IS NULL THEN
+    RAISE EXCEPTION 'Supabase Storage is unavailable; inspect the project before applying this repair.';
+  END IF;
+
+  UPDATE storage.buckets
+  SET public = false
+  WHERE id = 'visa-documents';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The visa-documents bucket was not found; inspect storage before applying this repair.';
+  END IF;
+
+  DROP POLICY IF EXISTS visa_documents_public_select ON storage.objects;
+  DROP POLICY IF EXISTS visa_documents_public_insert ON storage.objects;
+  DROP POLICY IF EXISTS visa_documents_public_update ON storage.objects;
+  DROP POLICY IF EXISTS visa_documents_public_delete ON storage.objects;
+END;
+$$;
+
+COMMIT;
+
+
+==================================================
+FILE: 20261123_tenant_ownership_and_rls_repair.sql
+==================================================
+-- Draft, forward-only tenant ownership repair. It derives ownership only from
+-- trusted customer/profile or application parent links; unresolved and
+-- conflicting historical rows are recorded without assigning an owner.
+-- Inspect the live schema and migration history before applying.
+
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.tenant_ownership_quarantine (
+  resource_table text NOT NULL,
+  resource_id text NOT NULL,
+  reason text NOT NULL,
+  detected_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  PRIMARY KEY (resource_table, resource_id)
+);
+ALTER TABLE public.tenant_ownership_quarantine ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.tenant_ownership_quarantine FROM anon, authenticated;
+
+DO $$
+DECLARE
+  target_table text;
+  existing_org_type text;
+  resource_table text;
+  id_type text;
+BEGIN
+  IF to_regclass('public.organizations') IS NULL THEN
+    RAISE EXCEPTION 'Tenant repair requires public.organizations.';
+  END IF;
+
+  SELECT data_type INTO existing_org_type
+  FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'organizations' AND column_name = 'id';
+  IF existing_org_type <> 'uuid' THEN
+    RAISE EXCEPTION 'Tenant repair requires UUID organization IDs.';
+  END IF;
+
+  FOREACH target_table IN ARRAY ARRAY[
+    'customers', 'applications', 'new_applications', 'documents', 'payments',
+    'invoices', 'quotations', 'tasks', 'workflows'
+  ] LOOP
+    IF to_regclass(format('public.%I', target_table)) IS NOT NULL THEN
+      SELECT data_type INTO existing_org_type
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = target_table
+        AND column_name = 'organization_id';
+
+      IF existing_org_type IS NOT NULL AND existing_org_type <> 'uuid' THEN
+        RAISE EXCEPTION 'public.% organization_id is %, expected UUID; reconcile before applying.', target_table, existing_org_type;
+      END IF;
+
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS organization_id uuid', target_table);
+    END IF;
+  END LOOP;
+
+  -- Customers: only profile-linked organization membership is trusted.
+  IF to_regclass('public.customers') IS NOT NULL
+     AND to_regclass('public.profiles') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='customers' AND column_name='user_id')
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='organization_id') THEN
+    EXECUTE 'UPDATE public.customers c SET organization_id = p.organization_id FROM public.profiles p WHERE c.organization_id IS NULL AND c.user_id = p.id AND p.organization_id IS NOT NULL';
+  END IF;
+
+  -- Applications: ownership follows the linked customer only.
+  IF to_regclass('public.applications') IS NOT NULL
+     AND to_regclass('public.customers') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='applications' AND column_name='customer_id') THEN
+    EXECUTE 'UPDATE public.applications a SET organization_id = c.organization_id FROM public.customers c WHERE a.organization_id IS NULL AND a.customer_id = c.id AND c.organization_id IS NOT NULL';
+  END IF;
+
+  -- Child records inherit ownership only from their linked application.
+  FOREACH target_table IN ARRAY ARRAY['documents', 'payments', 'tasks', 'workflows', 'invoices', 'quotations'] LOOP
+    IF to_regclass(format('public.%I', target_table)) IS NOT NULL
+       AND to_regclass('public.applications') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=target_table AND column_name='application_id') THEN
+      EXECUTE format(
+        'UPDATE public.%I child SET organization_id = app.organization_id FROM public.applications app WHERE child.organization_id IS NULL AND child.application_id = app.id AND app.organization_id IS NOT NULL',
+        target_table
+      );
+    END IF;
+  END LOOP;
+
+  -- Customer-linked invoices/quotations can be resolved when there is no app
+  -- link. Unlinked records remain unowned and are quarantined below.
+  FOREACH target_table IN ARRAY ARRAY['invoices', 'quotations'] LOOP
+    IF to_regclass(format('public.%I', target_table)) IS NOT NULL
+       AND to_regclass('public.customers') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=target_table AND column_name='customer_id') THEN
+      EXECUTE format(
+        'UPDATE public.%I child SET organization_id = customer.organization_id FROM public.customers customer WHERE child.organization_id IS NULL AND child.customer_id = customer.id AND customer.organization_id IS NOT NULL',
+        target_table
+      );
+    END IF;
+  END LOOP;
+
+  -- The legacy lead source has no reliable ownership contract. Use a linked
+  -- customer only where that explicit relationship exists; otherwise leave it
+  -- unresolved and quarantine it.
+  IF to_regclass('public.new_applications') IS NOT NULL
+     AND to_regclass('public.customers') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='new_applications' AND column_name='customer_id') THEN
+    EXECUTE 'UPDATE public.new_applications lead SET organization_id = customer.organization_id FROM public.customers customer WHERE lead.organization_id IS NULL AND lead.customer_id = customer.id AND customer.organization_id IS NOT NULL';
+  END IF;
+
+  FOREACH resource_table IN ARRAY ARRAY[
+    'customers', 'applications', 'new_applications', 'documents', 'payments',
+    'invoices', 'quotations', 'tasks', 'workflows'
+  ] LOOP
+    IF to_regclass(format('public.%I', resource_table)) IS NOT NULL THEN
+      SELECT data_type INTO id_type
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = resource_table AND column_name = 'id';
+      IF id_type IS NULL THEN
+        RAISE EXCEPTION 'public.% has no id column; cannot quarantine safely.', resource_table;
+      END IF;
+
+      EXECUTE format(
+        'INSERT INTO public.tenant_ownership_quarantine(resource_table, resource_id, reason) SELECT %L, id::text, ''Organization ownership could not be resolved from a trusted parent.'' FROM public.%I WHERE organization_id IS NULL ON CONFLICT (resource_table, resource_id) DO UPDATE SET reason = EXCLUDED.reason, detected_at = timezone(''utc'', now())',
+        resource_table, resource_table
+      );
+
+      IF EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE table_schema='public' AND table_name=resource_table
+          AND constraint_name=resource_table || '_organization_fk'
+      ) IS FALSE THEN
+        EXECUTE format(
+          'ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (organization_id) REFERENCES public.organizations(id) NOT VALID',
+          resource_table, resource_table || '_organization_fk'
+        );
+      END IF;
+
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE table_schema='public' AND table_name=resource_table
+          AND constraint_name=resource_table || '_organization_required'
+      ) THEN
+        EXECUTE format(
+          'ALTER TABLE public.%I ADD CONSTRAINT %I CHECK (organization_id IS NOT NULL) NOT VALID',
+          resource_table, resource_table || '_organization_required'
+        );
+      END IF;
+
+      EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON public.%I (organization_id)', resource_table || '_organization_id_idx', resource_table);
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', resource_table);
+      EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated', resource_table);
+    END IF;
+  END LOOP;
+
+  -- Quarantine records whose explicit parent link disagrees with their
+  -- organization_id. Keep their current value for audit; API parent checks
+  -- deny access until an operator reviews the relationship.
+  FOREACH target_table IN ARRAY ARRAY['documents', 'payments', 'tasks', 'workflows', 'invoices', 'quotations'] LOOP
+    IF to_regclass(format('public.%I', target_table)) IS NOT NULL
+       AND to_regclass('public.applications') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=target_table AND column_name='application_id') THEN
+      EXECUTE format(
+        'INSERT INTO public.tenant_ownership_quarantine(resource_table, resource_id, reason) SELECT %L, child.id::text, ''Record organization differs from linked application organization.'' FROM public.%I child JOIN public.applications app ON child.application_id = app.id WHERE child.organization_id IS NOT NULL AND app.organization_id IS NOT NULL AND child.organization_id <> app.organization_id ON CONFLICT (resource_table, resource_id) DO UPDATE SET reason = EXCLUDED.reason, detected_at = timezone(''utc'', now())',
+        target_table, target_table
+      );
+    END IF;
+  END LOOP;
+
+  FOREACH target_table IN ARRAY ARRAY['invoices', 'quotations'] LOOP
+    IF to_regclass(format('public.%I', target_table)) IS NOT NULL
+       AND to_regclass('public.customers') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=target_table AND column_name='customer_id') THEN
+      EXECUTE format(
+        'INSERT INTO public.tenant_ownership_quarantine(resource_table, resource_id, reason) SELECT %L, child.id::text, ''Record organization differs from linked customer organization.'' FROM public.%I child JOIN public.customers customer ON child.customer_id = customer.id WHERE child.organization_id IS NOT NULL AND customer.organization_id IS NOT NULL AND child.organization_id <> customer.organization_id ON CONFLICT (resource_table, resource_id) DO UPDATE SET reason = EXCLUDED.reason, detected_at = timezone(''utc'', now())',
+        target_table, target_table
+      );
+    END IF;
+  END LOOP;
+END;
+$$;
+
+COMMIT;
+
