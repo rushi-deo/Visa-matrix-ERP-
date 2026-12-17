@@ -1,0 +1,55 @@
+VISA MATRIX ERP - PROJECT INVENTORY
+
+========================================
+PACKAGE PATH: C:\Users\Admin\Visa Matrix ERP\NEXUS\platform\package.json
+PACKAGE NAME: @nexus/platform
+PACKAGE VERSION: 1.0.0
+PACKAGE MANAGER: pnpm@11.17.0
+AVAILABLE SCRIPTS:
+start = node dist/server.js
+dev = tsx watch src/server.ts
+build = tsc -p tsconfig.json
+lint = eslint .
+lint:fix = eslint . --fix
+format = prettier . --write
+typecheck = tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit
+test = vitest run
+test:watch = vitest
+coverage = vitest run --coverage
+prepare = node -e "const fs=require('fs');if(fs.existsSync('.git')||fs.existsSync('..\\.git')){require('child_process').execSync('husky',{stdio:'inherit'})}"
+
+========================================
+PACKAGE PATH: C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\package.json
+PACKAGE NAME: visa-matrix-backend
+PACKAGE VERSION: 1.0.0
+PACKAGE MANAGER: 
+AVAILABLE SCRIPTS:
+start = node src/server.js
+dev = node --watch src/server.js
+test = node --import ./tools/env-for-tests.js --test
+worker = node src/server.js
+seed:admin = node seed-admin.js
+convert:forms = node tools/form-converter/index.js
+build = node tools/build-check.js
+lint = eslint src routes test tools --max-warnings=0
+
+========================================
+PACKAGE PATH: C:\Users\Admin\Visa Matrix ERP\visa-matrix-backend\backend\tools\form-converter\package.json
+PACKAGE NAME: 
+PACKAGE VERSION: 
+PACKAGE MANAGER: 
+AVAILABLE SCRIPTS:
+ = 
+
+========================================
+PACKAGE PATH: C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\package.json
+PACKAGE NAME: visa-matrix-frontend
+PACKAGE VERSION: 0.0.0
+PACKAGE MANAGER: 
+AVAILABLE SCRIPTS:
+dev = vite
+build = vite build
+preview = vite preview
+lint = eslint src config --max-warnings=0
+typecheck = tsc --noEmit
+test = node --test

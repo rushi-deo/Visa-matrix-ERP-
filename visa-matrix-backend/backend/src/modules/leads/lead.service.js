@@ -1,14 +1,12 @@
 import {
   AuthenticationError,
-  ConflictError,
   ForbiddenError,
   RequestValidationError,
 } from "../../core/errors.js";
 import { getTenantOrganizationScope } from "../../utils/tenantSecurity.js";
+import { assertLeadAccessAvailable } from "./lead.access.js";
 import {
-  convertLeadToCustomer,
   createLead,
-  deleteLead,
   findLeadDuplicates,
   getLeadAssignment,
   getLeadById,
@@ -41,9 +39,11 @@ const requireLeadContext = (authContext = {}, permission) => {
   if (!Array.isArray(authContext.permissions) || !authContext.permissions.includes(permission)) {
     throw new ForbiddenError(`The ${permission} permission is required.`);
   }
+  const organizationId = getTenantOrganizationScope(authContext);
+  assertLeadAccessAvailable();
   return {
     userId: authContext.userId,
-    organizationId: getTenantOrganizationScope(authContext),
+    organizationId,
   };
 };
 
@@ -197,47 +197,6 @@ export const updateLeadRecord = async (id, payload, authContext = {}) => {
   return attachDuplicateWarning(lead, duplicateIds);
 };
 
-export const deleteLeadRecord = async (id, authContext = {}) => {
-  const { organizationId } = requireLeadContext(authContext, "crm:edit");
-  await getLeadById(id, organizationId);
-  return deleteLead(id, organizationId);
-};
+export const deleteLeadRecord = async () => assertLeadAccessAvailable();
 
-export const convertLeadRecord = async (id, authContext = {}) => {
-  const { userId, organizationId } = requireLeadContext(authContext, "crm:edit");
-  const current = await getLeadById(id, organizationId);
-  const alreadyConverted = current.status === "Converted";
-  if (alreadyConverted) {
-    if (!current.customerId || !current.convertedAt || !current.convertedBy) {
-      throw new ConflictError("Historical Converted lead has no verified conversion record.");
-    }
-  } else if (current.status !== "Follow-up") {
-    throw new RequestValidationError("Only a Follow-up lead can be converted.");
-  }
-
-  const result = await convertLeadToCustomer(id, organizationId, userId);
-  if (!result || String(result.organization_id) !== String(organizationId)) {
-    throw new ForbiddenError("Lead conversion did not return a verified organization-owned result.");
-  }
-  if (!result.customer_id || !result.converted_at || !result.converted_by || !result.history_id) {
-    throw new ConflictError("Lead conversion did not return its required customer and history record.");
-  }
-  if (!alreadyConverted && String(result.converted_by) !== String(userId)) {
-    throw new ForbiddenError("Lead conversion actor does not match the authenticated user.");
-  }
-
-  return {
-    lead: {
-      ...current,
-      status: "Converted",
-      customerId: result.customer_id,
-      convertedAt: result.converted_at,
-      convertedBy: result.converted_by,
-    },
-    customerId: result.customer_id,
-    convertedAt: result.converted_at,
-    convertedBy: result.converted_by,
-    historyId: result.history_id,
-    idempotent: alreadyConverted || Boolean(result.idempotent),
-  };
-};
+export const convertLeadRecord = async () => assertLeadAccessAvailable();
