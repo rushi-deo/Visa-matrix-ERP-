@@ -1,7 +1,6 @@
 import React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { fetchApplications } from "../../services/application.service";
-import { getApplications } from "../../services/mockApi";
 import {
   WORKFLOW_STEPS,
   getNormalizedWorkflowStep,
@@ -44,21 +43,22 @@ const stageAccentStyle = (isActive) => ({
 });
 
 export default function WorkflowPipeline() {
-  const [applications, setApplications] = useState(getApplications());
+  const [applications, setApplications] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
     const loadApplications = async () => {
       try {
-        const nextApplications = await fetchApplications(getApplications());
+        const nextApplications = await fetchApplications();
 
         if (isMounted) {
           setApplications(nextApplications);
         }
-      } catch {
+      } catch (loadError) {
         if (isMounted) {
-          setApplications(getApplications());
+          setError(loadError.message ?? "Unable to load workflow applications.");
         }
       }
     };
@@ -127,10 +127,10 @@ export default function WorkflowPipeline() {
 
       <div className="tag-list">
         <span className="tag">Total Cases: {workflowSummary.totalApplications}</span>
-        <span className="tag">Fallback Safe</span>
         <span className="tag">API Ready</span>
       </div>
 
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div style={pipelineGridStyle}>
         {WORKFLOW_STEPS.map((stage, index) => {
           const count = workflowSummary.counts[stage] ?? 0;

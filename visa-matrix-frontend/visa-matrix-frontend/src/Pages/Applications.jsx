@@ -11,11 +11,11 @@ import TablePagination from "../components/TablePagination";
 import NewApplicationForm from "../forms/NewApplicationForm";
 import DashboardLayout from "../layout/DashboardLayout";
 import { useAuth } from "../context/AuthContext";
-import { useCountries } from "../hooks/useCountries";
-import { fetchCountries } from "../api/countries";
 import {
   createApplication as createApplicationRequest,
+  fetchApplicationFormOptions,
   fetchApplications,
+  fetchVisaTypes,
 } from "../services/application.service";
 import {
   buildApplicationFromForm,
@@ -23,13 +23,16 @@ import {
   paginateRows,
 } from "../services/erpService";
 import { normalizeApplicationWorkflow } from "../utils/workflow";
-import { DB_VISA_TYPES } from "../utils/visaType";
 
 export default function Applications() {
   const navigate = useNavigate();
-  const { countries: fallbackCountries } = useCountries();
-  const { currentUser, canAccess } = useAuth();
+  const { canAccess } = useAuth();
   const [countries, setCountries] = useState([]);
+  const [customers, setCustomers] = useState(null);
+  const [employees, setEmployees] = useState([]);
+  const [visaTypes, setVisaTypes] = useState([]);
+  const [formOptionsLoading, setFormOptionsLoading] = useState(false);
+  const [formOptionsError, setFormOptionsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,28 +51,42 @@ export default function Applications() {
     return nextApplications;
   };
 
+  const openNewApplication = async () => {
+    setShowNewModal(true);
+    setFormOptionsError("");
+    if (customers !== null) return;
+
+    setFormOptionsLoading(true);
+    try {
+      const options = await fetchApplicationFormOptions();
+      setCountries(options.countries);
+      setCustomers(options.customers);
+      setEmployees(options.employees);
+    } catch (loadError) {
+      setFormOptionsError(
+        loadError.message ?? "Unable to load application reference data.",
+      );
+    } finally {
+      setFormOptionsLoading(false);
+    }
+  };
+
+  const handleCountryChange = async (countryId) => {
+    setVisaTypes([]);
+    setFormOptionsError("");
+    if (!countryId) return;
+
+    try {
+      setVisaTypes(await fetchVisaTypes(countryId));
+    } catch (loadError) {
+      setFormOptionsError(
+        loadError.message ?? "Unable to load visa types for this country.",
+      );
+    }
+  };
+
   useEffect(() => {
     let isMounted = true;
-
-    const loadCountries = async () => {
-      try {
-        const nextCountries = await fetchCountries();
-
-        if (isMounted) {
-          setCountries(Array.isArray(nextCountries) ? nextCountries : []);
-        }
-      } catch (loadError) {
-        console.error("Failed to fetch countries:", loadError);
-
-        if (isMounted) {
-          setCountries([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
 
     const loadPageData = async () => {
       setLoading(true);
@@ -85,14 +102,11 @@ export default function Applications() {
 
         setApplications(nextApplications);
         setPageLoading(false);
-
-        loadCountries();
       } catch (loadError) {
         console.error("Failed to load applications:", loadError);
 
         if (isMounted) {
           setApplications([]);
-          setCountries([]);
           setError(
             loadError.message ?? "Unable to load applications from backend.",
           );
@@ -154,15 +168,11 @@ export default function Applications() {
     }
 
     const builtApplication = buildApplicationFromForm(values);
-    const newApplication = {
-      ...builtApplication,
-      assigned_to: builtApplication.assignedAgent || null,
-    };
+    const newApplication = builtApplication;
 
     try {
       const persistedApplication = await createApplicationRequest(
         newApplication,
-        currentUser,
       );
       await loadApplications(persistedApplication.id ?? newApplication.id);
       setError("");
@@ -174,19 +184,23 @@ export default function Applications() {
   };
 
   const safeCountries = Array.isArray(countries) ? countries : [];
-  const safeFallbackCountries = Array.isArray(fallbackCountries)
-    ? fallbackCountries
-    : [];
-  const finalCountries =
-    safeCountries.length > 0 ? safeCountries : safeFallbackCountries;
+  const finalCountries = safeCountries;
   const countryOptions = finalCountries
     .map((country) => ({
       code:
-        country.code ?? country.country_code ?? country.name ?? country.country,
-      name: country.name ?? country.country ?? country.code ?? "",
+        country.id ??
+        country.code ??
+        country.country_code ??
+        country.name ??
+        country.country,
+      name:
+        country.country_name ??
+        country.name ??
+        country.country ??
+        country.code ??
+        "",
     }))
     .filter((country) => country.code && country.name);
-  const visaTypeOptions = DB_VISA_TYPES;
 
   return (
     <DashboardLayout>
@@ -198,7 +212,7 @@ export default function Applications() {
           canAccess("applications", "create") ? (
             <button
               className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-              onClick={() => setShowNewModal(true)}
+              onClick={openNewApplication}
               type="button"
             >
               New Application
@@ -315,13 +329,18 @@ export default function Applications() {
         title="New Application"
       >
         {loading ? <p>Loading...</p> : null}
+        {formOptionsLoading ? <p>Loading customers and application options...</p> : null}
+        {formOptionsError ? <p className="form-error">{formOptionsError}</p> : null}
         {error ? <p className="form-error">{error}</p> : null}
         <NewApplicationForm
           countries={finalCountries}
           countryOptions={countryOptions}
+          customerOptions={customers ?? []}
+          employeeOptions={employees}
+          onCountryChange={handleCountryChange}
           onSubmit={handleCreateApplication}
           submitLabel="Submit"
-          visaTypeOptions={visaTypeOptions}
+          visaTypeOptions={visaTypes}
         />
       </Modal>
       </PageLayout>

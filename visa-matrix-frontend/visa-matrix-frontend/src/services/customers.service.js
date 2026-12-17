@@ -1,4 +1,4 @@
-import apiClient, { extractResponseData } from "./apiClient";
+import apiClient, { extractResponseData } from "./apiClient.js";
 
 const toArray = (value) => {
   if (Array.isArray(value)) {
@@ -18,7 +18,7 @@ const toArray = (value) => {
 const normalizeCustomer = (customer = {}) => ({
   ...customer,
   id: customer.id ?? customer.customer_id ?? "",
-  name: customer.name ?? customer.customerName ?? "",
+  name: customer.name ?? customer.full_name ?? customer.customer_name ?? customer.customerName ?? "",
   passportNumber: customer.passportNumber ?? customer.passport_number ?? "",
   contact: customer.contact ?? customer.phone ?? "",
   email: customer.email ?? "",
@@ -36,7 +36,10 @@ export async function fetchCustomers() {
     ? payload.items
     : Array.isArray(payload)
       ? payload
-      : [];
+      : null;
+  if (!customers) {
+    throw new Error("The Customers API returned an invalid collection response.");
+  }
 
   return customers.map(normalizeCustomer);
 }

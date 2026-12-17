@@ -36,24 +36,54 @@ function InvoiceDetailRoute() {
 
   const [invoice, setInvoice] = useState<InvoiceRecord | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     const loadInvoice = async () => {
       try {
         const response = await apiClient.get(`/invoices/${id}`);
 
         const responseRecord = asApiRecord(response);
         const responseData = asApiRecord(responseRecord?.data);
-        setInvoice(normalizeInvoice(responseData?.data ?? responseRecord?.data));
-      } catch (error) {
-        console.error("Failed to load invoice:", error);
+        const nextInvoice = normalizeInvoice(responseData?.data ?? responseRecord?.data);
+        if (active) setInvoice(nextInvoice);
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Unable to load invoice.");
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     loadInvoice();
+    return () => {
+      active = false;
+    };
   }, [id]);
+
+  const amountValue = invoice
+    ? Number(invoice.amount ?? invoice.total_amount ?? invoice.subtotal)
+    : Number.NaN;
+  const amountCurrency = invoice && typeof invoice.currency === "string"
+    ? invoice.currency
+    : "";
+  const formattedAmount = Number.isFinite(amountValue)
+    ? amountCurrency
+      ? (() => {
+          try {
+            return new Intl.NumberFormat(undefined, {
+              style: "currency",
+              currency: amountCurrency,
+            }).format(amountValue);
+          } catch (formatError) {
+            if (!(formatError instanceof RangeError)) throw formatError;
+            return `${amountValue.toLocaleString()} ${amountCurrency}`;
+          }
+        })()
+      : `${amountValue.toLocaleString()} (currency not recorded)`
+    : "Amount not recorded";
 
   if (loading) {
   return (
@@ -78,6 +108,17 @@ function InvoiceDetailRoute() {
     </div>
   );
 }
+
+  if (!invoice && error) {
+    return (
+      <div role="alert" className="min-h-screen bg-slate-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center max-w-md">
+          <h2 className="text-2xl font-bold text-gray-900">Invoice could not be loaded</h2>
+          <p className="mt-3 text-gray-500">{error}</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!invoice) {
   return (
@@ -151,11 +192,11 @@ function InvoiceDetailRoute() {
 
             <div className="flex flex-col gap-4 xl:items-end">
               <div className="text-left xl:text-right">
-                <p className="text-sm font-medium text-gray-500">Amount Due</p>
+                <p className="text-sm font-medium text-gray-500">Invoice Total</p>
                 <div className="mt-2 flex items-center gap-3 xl:justify-end">
                   <CircleDollarSign className="text-blue-600" size={28} />
                   <div className="text-4xl font-semibold tracking-tight sm:text-5xl">
-                    ₹{Number(invoice.amount || invoice.total_amount || invoice.subtotal || 0).toLocaleString()}
+                    {formattedAmount}
                   </div>
                 </div>
               </div>
@@ -172,6 +213,8 @@ function InvoiceDetailRoute() {
 
               <div className="flex flex-wrap justify-end gap-3">
                 <button
+  disabled
+  title="PDF generation is not available from the invoice API."
   className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700"
 >
   <Download size={16} />
@@ -185,6 +228,8 @@ function InvoiceDetailRoute() {
   Print
 </button>
                 <button
+  disabled
+  title="Email delivery is not available from the invoice API."
   className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-gray-50 hover:border-gray-300"
 >
   <Mail size={16} />
@@ -200,8 +245,8 @@ function InvoiceDetailRoute() {
           <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Amount Due</p>
-                <div className="mt-3 text-3xl font-semibold tracking-tight">₹{Number(invoice.amount || invoice.total_amount || invoice.subtotal || 0).toLocaleString()}</div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Invoice Total</p>
+                <div className="mt-3 text-3xl font-semibold tracking-tight">{formattedAmount}</div>
               </div>
               <div className="rounded-2xl bg-blue-50 p-3 text-blue-600">
                 <CircleDollarSign size={20} />
@@ -343,7 +388,7 @@ function InvoiceDetailRoute() {
               <div className="space-y-4 p-6">
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-sm uppercase tracking-[0.2em] text-gray-500">Amount</span>
-                  <span className="text-base font-semibold text-gray-900">₹{Number(invoice.amount || invoice.total_amount || invoice.subtotal || 0).toLocaleString()}</span>
+                  <span className="text-base font-semibold text-gray-900">{formattedAmount}</span>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-sm uppercase tracking-[0.2em] text-gray-500">Status</span>
@@ -370,7 +415,7 @@ function InvoiceDetailRoute() {
                 <h2 className="text-lg font-semibold text-gray-900">Quick Actions</h2>
               </div>
               <div className="space-y-3 p-6">
-                <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-gray-800">
+                <button disabled title="PDF generation is not available from the invoice API." className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-gray-800">
                   <Download size={16} />
                   Download PDF
                 </button>
@@ -381,7 +426,7 @@ function InvoiceDetailRoute() {
                   <Printer size={16} />
                   Print Invoice
                 </button>
-                <button className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-sm transition hover:bg-gray-50">
+                <button disabled title="Email delivery is not available from the invoice API." className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-sm transition hover:bg-gray-50">
                   <Mail size={16} />
                   Send Email
                 </button>

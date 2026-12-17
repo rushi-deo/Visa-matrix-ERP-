@@ -84,4 +84,42 @@ export const getPaymentById = async (id, organizationId) => {
   return data;
 };
 
+export const listInvoicePayments = async (invoiceId, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("payments")
+    .select("id, invoice_id, amount, currency, payment_status, provider_ref")
+    .eq("invoice_id", invoiceId)
+    .eq("organization_id", tenantId);
+  if (error) throw fromSupabaseError(error, "Failed to fetch invoice payment records.");
+  return data || [];
+};
+
+export const getPaymentByProviderReference = async (providerRef, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("payments")
+    .select("id, invoice_id, provider_ref")
+    .eq("provider_ref", providerRef)
+    .eq("organization_id", tenantId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to verify payment reference.");
+  return data;
+};
+
 export const createPayment = (payload) => paymentCrudRepository.create(payload);
+
+export const deletePayment = async (id, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  const { data, error } = await supabase
+    .from("payments")
+    .delete()
+    .eq("id", id)
+    .eq("organization_id", tenantId)
+    .select("id")
+    .maybeSingle();
+  if (error) throw fromSupabaseError(error, "Failed to remove unreconciled payment.");
+  if (!data) throw new NotFoundError("Payment record could not be removed during reconciliation.");
+  return data;
+};

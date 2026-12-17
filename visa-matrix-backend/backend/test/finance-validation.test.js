@@ -31,6 +31,13 @@ test("invoice creation preserves the current frontend request and rejects mass a
     false,
   );
   assert.equal(invoiceCreateBodySchema.safeParse({ amount: -1 }).success, false);
+  assert.equal(invoiceCreateBodySchema.safeParse({ amount: "Infinity" }).success, false);
+  assert.equal(invoiceCreateBodySchema.safeParse({ amount: 0 }).success, false);
+  assert.equal(invoiceCreateBodySchema.safeParse({ amount: 125.001 }).success, false);
+  assert.equal(
+    invoiceCreateBodySchema.safeParse({ amount: 125, status: "paid" }).success,
+    false,
+  );
   assert.equal(
     invoiceCreateBodySchema.safeParse({
       amount: 125,
@@ -68,6 +75,25 @@ test("payment creation rejects fields outside the current API and database contr
     payment_method: "bank_transfer",
   };
   assert.equal(paymentCreateBodySchema.safeParse(validPayment).success, true);
+  assert.equal(
+    paymentCreateBodySchema.safeParse({ ...validPayment, amount: 125.001 }).success,
+    false,
+  );
+  assert.equal(
+    paymentCreateBodySchema.safeParse({
+      ...validPayment,
+      payment_status: "paid",
+    }).success,
+    false,
+  );
+  assert.equal(
+    paymentCreateBodySchema.safeParse({
+      ...validPayment,
+      payment_status: "paid",
+      provider_ref: "receipt-001",
+    }).success,
+    true,
+  );
   assert.equal(
     paymentCreateBodySchema.safeParse({
       ...validPayment,

@@ -96,7 +96,7 @@ export default function HREmployeeProfileWorkspace() {
               { key: "status", label: "Status", render: (row) => <StatusPill label={row.status} /> },
               { key: "hours_worked", label: "Hours" },
             ]}
-            rows={data.attendance}
+            rows={data.attendance ?? []}
           />
         </article>
         <article className="panel">
@@ -114,7 +114,7 @@ export default function HREmployeeProfileWorkspace() {
               { key: "end_date", label: "End" },
               { key: "status", label: "Status", render: (row) => <StatusPill label={row.status} /> },
             ]}
-            rows={data.leaveHistory}
+            rows={data.leaveHistory ?? []}
           />
         </article>
       </section>

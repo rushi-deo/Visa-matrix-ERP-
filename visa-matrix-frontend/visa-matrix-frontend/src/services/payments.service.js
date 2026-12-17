@@ -1,4 +1,9 @@
-import apiClient, { API_ENDPOINTS, extractResponseData } from "./apiClient";
+import apiClient, { API_ENDPOINTS, extractResponseData } from "./apiClient.js";
+
+const normalizeStatus = (value) => {
+  const normalized = String(value ?? "unknown").toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
 
 const normalizePayment = (payment = {}) => ({
   ...payment,
@@ -6,9 +11,11 @@ const normalizePayment = (payment = {}) => ({
   invoiceId: payment.id ?? "",
 
   invoiceNo:
+    payment.invoice_no ??
     payment.invoice_number ??
     payment.quotation_number ??
     payment.invoice_code ??
+    payment.id ??
     "",
 
   customer:
@@ -22,11 +29,9 @@ const normalizePayment = (payment = {}) => ({
     payment.application_id ??
     "",
 
-  paymentStatus:
-    payment.paymentStatus ??
-    payment.payment_status ??
-    payment.status ??
-    "Pending",
+  paymentStatus: normalizeStatus(
+    payment.paymentStatus ?? payment.payment_status ?? payment.status,
+  ),
 
   paymentMethod:
     payment.paymentMethod ??
@@ -65,65 +70,97 @@ const normalizePayment = (payment = {}) => ({
     payment.total_amount ??
     payment.subtotal ??
     0,
+  currency: payment.currency ?? payment.currency_code ?? "",
 
-  status:
-    payment.status ??
-    payment.payment_status ??
-    "Pending",
+  status: normalizeStatus(payment.status ?? payment.payment_status),
 });
 
-export async function fetchPayments() {
-  try {
-    const response = await apiClient.get(API_ENDPOINTS.invoices);
+export function sumPaymentsByCurrency(payments = []) {
+  return payments.reduce((totals, payment) => {
+    const currency = String(payment.currency || "UNKNOWN").trim().toUpperCase();
+    totals.set(currency, (totals.get(currency) || 0) + Number(payment.amount || 0));
+    return totals;
+  }, new Map());
+}
 
+const fetchAllPages = async (client, path, label) => {
+  const limit = 100;
+  const readPage = async (page) => {
+    const response = await client.get(path, {
+      params: { page, limit },
+    });
     const result = extractResponseData(response);
+    if (!Array.isArray(result?.items)) {
+      throw new Error(`The ${label} API returned an invalid collection response.`);
+    }
+    return result;
+  };
 
-    // Backend returns:
-    // {
-    //   success: true,
-    //   data: {
-    //     items: [...]
-    //   }
-    // }
-
-    const invoices = result?.items ?? [];
-
-    return invoices.map(normalizePayment);
-  } catch (error) {
-    console.error("Failed to fetch invoices:", error);
-    throw error;
+  const firstPage = await readPage(1);
+  const totalPages = firstPage.pagination?.totalPages;
+  if (
+    totalPages === undefined &&
+    firstPage.items.length === limit
+  ) {
+    throw new Error(`The ${label} API omitted pagination metadata.`);
   }
+  if (
+    totalPages !== undefined &&
+    (!Number.isInteger(totalPages) || totalPages < 1)
+  ) {
+    throw new Error(`The ${label} API returned invalid pagination metadata.`);
+  }
+
+  const items = [...firstPage.items];
+  for (let page = 2; page <= (totalPages ?? 1); page += 1) {
+    const result = await readPage(page);
+    items.push(...result.items);
+  }
+  return items;
+};
+
+export async function fetchPayments(client = apiClient) {
+  return (await fetchAllPages(client, API_ENDPOINTS.invoices, "Invoices"))
+    .map(normalizePayment);
+}
+
+export async function fetchPaymentRecords(client = apiClient) {
+  return fetchAllPages(client, "/payments", "Payments");
 }
 
 export async function updatePaymentStatus(
   invoiceId,
   status,
-  fallbackPayment,
+  client = apiClient,
 ) {
-  try {
-    const response = await apiClient.put(
-      API_ENDPOINTS.invoiceStatus(invoiceId),
-      {
-        status,
-      },
-    );
-
-    const payment = extractResponseData(response);
-
-    return payment
-      ? normalizePayment(payment)
-      : { ...fallbackPayment, paymentStatus: status };
-  } catch (error) {
-    console.error(`Failed to update invoice ${invoiceId}:`, error);
-    throw error;
+  if (["paid", "partially_paid"].includes(String(status).toLowerCase())) {
+    throw new Error("Record a payment to update an invoice's paid status.");
   }
+  const response = await client.put(
+    API_ENDPOINTS.invoiceById(invoiceId),
+    { status },
+  );
+  const payment = extractResponseData(response);
+  if (!payment || typeof payment !== "object" || Array.isArray(payment)) {
+    throw new Error("The Invoices API returned an invalid update response.");
+  }
+  return normalizePayment(payment);
 }
 
-export async function createInvoice(data) {
-  const response = await apiClient.post(
+export async function createInvoice(data, client = apiClient) {
+  const response = await client.post(
     API_ENDPOINTS.invoices,
     data,
   );
 
   return extractResponseData(response);
+}
+
+export async function createPayment(data, client = apiClient) {
+  const response = await client.post("/payments", data);
+  const payment = extractResponseData(response);
+  if (!payment || typeof payment !== "object" || Array.isArray(payment)) {
+    throw new Error("The Payments API returned an invalid creation response.");
+  }
+  return payment;
 }

@@ -4,6 +4,7 @@ import {
   fetchPayments,
   createInvoice,
 } from "../../services/payments.service";
+import { fetchCustomers } from "../../services/customers.service";
 
 import { ModulePage } from "@/components/common/ModulePage";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -19,10 +20,10 @@ import {
 } from "@/components/ui/dialog";
 
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 
 type InvoiceRow = {
   id: string;
+  customer_id?: string;
   invoiceNo: string;
   customer: string;
   issued: string;
@@ -38,49 +39,69 @@ function InvoicePage() {
 
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [invoiceData, setInvoiceData] = useState<InvoiceRow[]>([]);
+    const [customers, setCustomers] = useState<Array<{ id: string; name: string }>>([]);
+    const [invoiceLoading, setInvoiceLoading] = useState(true);
+    const [invoiceError, setInvoiceError] = useState("");
 const [invoiceForm, setInvoiceForm] = useState({
-  customer: "",
+  customerId: "",
   amount: "",
-  status: "unpaid",
-  notes: "",
 });
     useEffect(() => {
+      let active = true;
       const loadInvoices = async () => {
         try {
-          const data = await fetchPayments();
-          setInvoiceData(data || []);
+          const [data, customerOptions] = await Promise.all([
+            fetchPayments(),
+            fetchCustomers(),
+          ]);
+          if (active) {
+            setInvoiceData(data.map((invoice) => ({
+              ...invoice,
+              customer: invoice.customer || customerOptions.find((customer) => customer.id === invoice.customer_id)?.name || invoice.customer_id || "",
+            })));
+            setCustomers(customerOptions);
+            setInvoiceError("");
+          }
         } catch (error) {
-          console.error("Failed to load invoices:", error);
+          if (active) setInvoiceError(error instanceof Error ? error.message : "Failed to load invoices.");
+        } finally {
+          if (active) setInvoiceLoading(false);
         }
       };
 
       loadInvoices();
+      return () => {
+        active = false;
+      };
     }, []);
     const handleCreateInvoice = async () => {
   try {
+    setInvoiceError("");
     await createInvoice({
-      customer_name: invoiceForm.customer,
+      customer_id: invoiceForm.customerId,
       amount: Number(invoiceForm.amount),
-      status: invoiceForm.status,
-      notes: invoiceForm.notes,
+      status: "unpaid",
     });
 
-    const refreshedInvoices = await fetchPayments();
-    setInvoiceData(refreshedInvoices);
+    const [refreshedInvoices, customerOptions] = await Promise.all([
+      fetchPayments(),
+      fetchCustomers(),
+    ]);
+    setInvoiceData(refreshedInvoices.map((invoice) => ({
+      ...invoice,
+      customer: invoice.customer || customerOptions.find((customer) => customer.id === invoice.customer_id)?.name || invoice.customer_id || "",
+    })));
 
     setShowInvoiceModal(false);
 
     setInvoiceForm({
-      customer: "",
+      customerId: "",
       amount: "",
-      status: "unpaid",
-      notes: "",
     });
 
-    alert("Invoice created successfully");
+    setInvoiceError("");
   } catch (error) {
-    console.error(error);
-    alert("Failed to create invoice");
+    setInvoiceError(error instanceof Error ? error.message : "Failed to create invoice.");
   }
 };
 
@@ -105,7 +126,7 @@ const [invoiceForm, setInvoiceForm] = useState({
       {
         key: "amount",
         header: "Amount",
-        render: (r) => `$${Number(r.amount || 0).toLocaleString()}`,
+        render: (r) => `${Number(r.amount || 0).toLocaleString()} (currency not recorded)`,
       },
       {
         key: "status",
@@ -131,6 +152,8 @@ return (
       data={invoiceData}
       columns={cols}
       searchKeys={["invoiceNo", "customer"]}
+      isLoading={invoiceLoading}
+      error={invoiceError}
       primaryAction="Create Invoice"
       onPrimaryAction={() => setShowInvoiceModal(true)}
       onRowClick={(row) =>
@@ -140,7 +163,7 @@ return (
         })
       }
       rowAction={() => (
-        <Button size="icon" variant="ghost">
+        <Button disabled size="icon" variant="ghost" title="Invoice download is not available from this API">
           <Download className="size-4" />
         </Button>
       )}
@@ -156,19 +179,22 @@ return (
         </DialogHeader>
 
         <div className="space-y-4">
-          <Input
-            placeholder="Customer Name"
-            value={invoiceForm.customer}
-            onChange={(e) =>
-              setInvoiceForm({
-                ...invoiceForm,
-                customer: e.target.value,
-              })
-            }
-          />
+          <label className="grid gap-2 text-sm">
+            <span>Customer</span>
+            <select
+              value={invoiceForm.customerId}
+              onChange={(event) => setInvoiceForm({ ...invoiceForm, customerId: event.target.value })}
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="">Select an existing customer</option>
+              {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </select>
+          </label>
 
           <Input
             type="number"
+            min="0.01"
+            step="0.01"
             placeholder="Amount"
             value={invoiceForm.amount}
             onChange={(e) =>
@@ -179,34 +205,18 @@ return (
             }
           />
 
-          <Input
-            placeholder="Status"
-            value={invoiceForm.status}
-            onChange={(e) =>
-              setInvoiceForm({
-                ...invoiceForm,
-                status: e.target.value,
-              })
-            }
-          />
-
-          <Textarea
-            placeholder="Notes"
-            value={invoiceForm.notes}
-            onChange={(e) =>
-              setInvoiceForm({
-                ...invoiceForm,
-                notes: e.target.value,
-              })
-            }
-          />
+          <p className="text-sm text-muted-foreground">
+            New invoices start unpaid. Record payments to update invoice payment status.
+          </p>
 
           <Button
             className="w-full"
             onClick={handleCreateInvoice}
+            disabled={!invoiceForm.customerId || !invoiceForm.amount || Number(invoiceForm.amount) <= 0}
           >
             Save Invoice
           </Button>
+          {invoiceError ? <p role="alert" className="text-sm text-destructive">{invoiceError}</p> : null}
         </div>
       </DialogContent>
     </Dialog>

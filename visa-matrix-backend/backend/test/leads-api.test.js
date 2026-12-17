@@ -42,6 +42,12 @@ test("Leads reads require exact leads:view permission and tenant scope", () => {
     organization_id: "org-a",
     role: "Super Admin",
     permissions: ["*"],
+  }), null);
+  assert.equal(check(authorizeLeadsView, {
+    userId: "admin-2",
+    organization_id: "org-a",
+    role: "Admin",
+    permissions: ["*"],
   }).statusCode, 403);
   assert.equal(check(authorizeLeadsView, {
     userId: "user-2",
@@ -78,7 +84,7 @@ test("Lead writes use only existing CRM permissions", () => {
     organization_id: "org-a",
     role: "Super Admin",
     permissions: ["*"],
-  }).statusCode, 403);
+  }), null);
 });
 
 test("lead input uses UUID identifiers and rejects client conversion and ownership fields", () => {

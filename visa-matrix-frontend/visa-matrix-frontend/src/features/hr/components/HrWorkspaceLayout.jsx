@@ -30,7 +30,7 @@ export default function HrWorkspaceLayout({ title, description, action, children
         </div>
         <div className="hr-hero-badges">
           <span className="tag">Role: {currentUser?.role}</span>
-          <span className="tag">Secure API: /api/v1/hr</span>
+          <span className="tag">Secure API: /api/employees</span>
           <span className="tag">RLS Ready</span>
         </div>
       </section>

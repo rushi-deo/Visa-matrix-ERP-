@@ -11,6 +11,7 @@ const actions = ["View", "Create", "Edit", "Delete", "Approve", "Export"];
 export default function HRRolesPermissionsWorkspace() {
   const [selectedRole, setSelectedRole] = useState("Visa Officer");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const { data, error, loading, reload, setData } = useHrResource(() => hrWorkspaceApi.getRoleTemplates(), []);
 
   const roles = useMemo(() => data?.items ?? [], [data?.items]);
@@ -41,14 +42,22 @@ export default function HRRolesPermissionsWorkspace() {
     }));
 
     setSaving(true);
-    await hrWorkspaceApi.updateRoleTemplatePermissions(activeRole.name, nextPermissions);
-    setSaving(false);
+    setSaveError("");
+    try {
+      await hrWorkspaceApi.updateRoleTemplatePermissions(activeRole.name, nextPermissions);
+    } catch (saveFailure) {
+      setSaveError(saveFailure.message ?? "Unable to update role permissions.");
+      await reload();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <HrWorkspaceLayout title="Roles & Permissions" description="Manage role templates and access permissions.">
       {loading ? <HrLoadingState message="Loading role templates..." /> : null}
       {!loading && error ? <HrErrorState message={error} onRetry={reload} /> : null}
+      {saveError ? <HrErrorState message={saveError} /> : null}
       {!loading && !error ? (
         <section className="hr-permissions-layout">
           <aside className="panel">
@@ -79,7 +88,7 @@ export default function HRRolesPermissionsWorkspace() {
                 <h3>Permission Matrix</h3>
                 <p>{activeRole?.name} module permissions and action access.</p>
               </div>
-              {saving ? <span className="tag">Saving</span> : <span className="tag">Mock API Ready</span>}
+              {saving ? <span className="tag">Saving</span> : <span className="tag">Authenticated API</span>}
             </div>
 
             <div className="hr-permission-matrix">

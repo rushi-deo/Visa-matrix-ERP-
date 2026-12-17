@@ -1,4 +1,5 @@
 import { AuthenticationError, ForbiddenError } from "../../core/errors.js";
+import { isSuperAdminRole } from "../../config/rbac.js";
 
 export const authorizeLeadPermission = (permission) => (req, _res, next) => {
   if (!req.user?.userId) {
@@ -10,12 +11,11 @@ export const authorizeLeadPermission = (permission) => (req, _res, next) => {
     return next(new ForbiddenError("User organization context is required."));
   }
 
-  // Check the exact grant. The shared RBAC middleware treats the Super Admin
-  // role as an implicit wildcard; Leads intentionally requires these explicit
-  // CRM permissions for every role.
+  const isSuperAdmin = isSuperAdminRole(req.user.role || req.user.roleCode);
   if (
-    !Array.isArray(req.user.permissions) ||
-    !req.user.permissions.includes(permission)
+    !isSuperAdmin &&
+    (!Array.isArray(req.user.permissions) ||
+      !req.user.permissions.includes(permission))
   ) {
     return next(new ForbiddenError(`The ${permission} permission is required.`));
   }

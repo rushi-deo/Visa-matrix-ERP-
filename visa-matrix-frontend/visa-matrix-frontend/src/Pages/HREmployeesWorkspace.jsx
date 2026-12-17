@@ -15,22 +15,21 @@ export default function HREmployeesWorkspace() {
   const [departmentFilter, setDepartmentFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [drawerOpen, setDrawerOpen] = useState(searchParams.get("create") === "1");
+  const [actionError, setActionError] = useState("");
 
   const { data, error, loading, reload, setData } = useHrResource(
     () => hrWorkspaceApi.getEmployees({ search, department: departmentFilter, status: statusFilter }),
     [search, departmentFilter, statusFilter],
   );
+  const {
+    data: options,
+    error: optionsError,
+    reload: reloadOptions,
+  } = useHrResource(() => hrWorkspaceApi.getEmployeeOptions(), []);
 
   const showDrawer = drawerOpen || searchParams.get("create") === "1";
   const employees = useMemo(() => data?.items ?? [], [data?.items]);
-  const departments = useMemo(
-    () => [...new Set(["Executive", "Human Resources", "Operations", "Finance", ...employees.map((employee) => employee.department)].filter(Boolean))],
-    [employees],
-  );
-  const managerOptions = useMemo(
-    () => [...new Set(employees.map((employee) => employee.name).filter(Boolean))],
-    [employees],
-  );
+  const departments = options?.departments ?? [];
 
   const handleCreateEmployee = async (payload) => {
     const createdEmployee = await hrWorkspaceApi.createEmployee(payload);
@@ -39,6 +38,19 @@ export default function HREmployeesWorkspace() {
       items: [createdEmployee, ...(currentData?.items ?? [])],
       total: (currentData?.total ?? 0) + 1,
     }));
+  };
+
+  const handleStatusChange = async (employee) => {
+    setActionError("");
+    try {
+      await hrWorkspaceApi.changeEmployeeStatus(
+        employee.id,
+        employee.status === "suspended" ? "active" : "suspended",
+      );
+      await reload();
+    } catch (statusError) {
+      setActionError(statusError.message ?? "Unable to update employee status.");
+    }
   };
 
   const closeDrawer = () => {
@@ -76,8 +88,8 @@ export default function HREmployeesWorkspace() {
             <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
               <option value="All">All</option>
               {departments.map((department) => (
-                <option key={department} value={department}>
-                  {department}
+                <option key={department.id} value={department.id}>
+                  {department.name}
                 </option>
               ))}
             </select>
@@ -87,12 +99,17 @@ export default function HREmployeesWorkspace() {
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="All">All</option>
               <option value="active">Active</option>
-              <option value="restricted">Restricted</option>
-              <option value="temporary">Temporary</option>
+              <option value="pending">Pending</option>
+              <option value="suspended">Suspended</option>
+              <option value="inactive">Inactive</option>
             </select>
           </label>
         </div>
 
+        {actionError ? <HrErrorState message={actionError} /> : null}
+        {optionsError ? (
+          <HrErrorState message={optionsError} onRetry={reloadOptions} />
+        ) : null}
         {loading ? <HrLoadingState message="Loading employees..." /> : null}
         {!loading && error ? <HrErrorState message={error} onRetry={reload} /> : null}
         {!loading && !error ? (
@@ -126,10 +143,14 @@ export default function HREmployeesWorkspace() {
                     <Link className="ghost-button" to="/hr/roles-permissions">
                       Permissions
                     </Link>
-                    <button className="ghost-button" type="button">
-                      Suspend
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      onClick={() => handleStatusChange(row)}
+                    >
+                      {row.status === "suspended" ? "Reactivate" : "Suspend"}
                     </button>
-                    <button className="ghost-button ghost-button--danger" type="button">
+                    <button className="ghost-button ghost-button--danger" type="button" disabled>
                       Delete
                     </button>
                   </div>
@@ -146,7 +167,9 @@ export default function HREmployeesWorkspace() {
       {showDrawer ? (
         <HrCreateEmployeeDrawer
           departments={departments}
-          managers={managerOptions}
+          managers={options?.managers ?? []}
+          branches={options?.branches ?? []}
+          roles={options?.roles ?? []}
           onClose={closeDrawer}
           onCreate={handleCreateEmployee}
         />

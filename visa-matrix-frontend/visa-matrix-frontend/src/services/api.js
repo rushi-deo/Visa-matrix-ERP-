@@ -30,18 +30,6 @@ export const apiRequest = async (endpoint, options = {}) => {
   }
 };
 
-const extractCollection = (payload) => {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-
-  if (Array.isArray(payload?.data)) {
-    return payload.data;
-  }
-
-  return [];
-};
-
 const toArray = (value) => {
   if (Array.isArray(value)) {
     return value;
@@ -60,7 +48,7 @@ const toArray = (value) => {
 const normalizeCustomer = (customer = {}) => ({
   ...customer,
   id: customer.id ?? customer.customer_id ?? "",
-  name: customer.name ?? customer.customerName ?? "",
+  name: customer.name ?? customer.full_name ?? customer.customer_name ?? customer.customerName ?? "",
   passportNumber: customer.passportNumber ?? customer.passport_number ?? "",
   contact: customer.contact ?? customer.phone ?? "",
   email: customer.email ?? "",
@@ -73,15 +61,17 @@ const normalizeCustomer = (customer = {}) => ({
 export { fetchLeads };
 
 export const fetchCustomers = async () => {
-  try {
-    const result = await apiRequest("/customers");
-    const payload = result.success ? result.data : [];
-
-    return extractCollection(payload).map(normalizeCustomer);
-  } catch (error) {
-    console.error("API Error:", error);
-    return [];
+  const response = await apiClient.get("/customers");
+  const payload = extractResponseData(response);
+  const customers = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.items)
+      ? payload.items
+      : null;
+  if (!customers) {
+    throw new Error("The Customers API returned an invalid collection response.");
   }
+  return customers.map(normalizeCustomer);
 };
 
 export const fetchVisaCountries = async () => {
@@ -96,7 +86,7 @@ export const fetchVisaCountries = async () => {
     return countries.items;
   }
 
-  return [];
+  throw new Error("The Countries API returned an invalid collection response.");
 };
 
 export const fetchCountryQuestions = async (countryId) => {
@@ -106,9 +96,12 @@ export const fetchCountryQuestions = async (countryId) => {
 
   const response = await apiClient.get(`/countries/${countryId}/questions`);
   const payload = response?.data ?? {};
-
+  const normalizedPayload = payload?.data ?? payload;
+  if (!Array.isArray(normalizedPayload.questions)) {
+    throw new Error("The Country Questions API returned an invalid response.");
+  }
   return {
-    country_id: payload.country_id ?? countryId,
-    questions: Array.isArray(payload.questions) ? payload.questions : [],
+    country_id: normalizedPayload.country_id ?? countryId,
+    questions: normalizedPayload.questions,
   };
 };

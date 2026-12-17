@@ -27,12 +27,25 @@ const querySchema = z.object({
 export const paymentCreateBodySchema = z
   .object({
     invoice_id: z.string().uuid(),
-    amount: z.coerce.number().positive(),
-    currency: z.string().min(3).max(10),
+    amount: z.coerce.number().finite().positive()
+      .refine((amount) => Math.abs(amount * 100 - Math.round(amount * 100)) <= 1e-7, {
+        message: "Payment amount must have at most two decimal places.",
+      }),
+    currency: z.string().trim().min(3).max(10),
     payment_status: z.enum(["pending", "paid", "failed"]).optional(),
     payment_method: z.string().optional(),
+    provider_ref: z.string().trim().min(1).max(255).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((payload, context) => {
+    if (payload.payment_status === "paid" && !payload.provider_ref) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["provider_ref"],
+        message: "A payment reference is required for a confirmed payment.",
+      });
+    }
+  });
 
 router.use(authMiddleware);
 

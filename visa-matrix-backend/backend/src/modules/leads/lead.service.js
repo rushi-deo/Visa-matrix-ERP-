@@ -4,11 +4,11 @@ import {
   ForbiddenError,
   RequestValidationError,
 } from "../../core/errors.js";
+import { isSuperAdminRole } from "../../config/rbac.js";
 import { getTenantOrganizationScope } from "../../utils/tenantSecurity.js";
 import {
   convertLeadToCustomer,
   createLead,
-  deleteLead,
   findLeadDuplicates,
   getLeadAssignment,
   getLeadById,
@@ -38,7 +38,11 @@ const requireLeadContext = (authContext = {}, permission) => {
   if (typeof authContext.userId !== "string" || !authContext.userId.trim()) {
     throw new AuthenticationError();
   }
-  if (!Array.isArray(authContext.permissions) || !authContext.permissions.includes(permission)) {
+  if (
+    !isSuperAdminRole(authContext.role || authContext.roleCode) &&
+    (!Array.isArray(authContext.permissions) ||
+      !authContext.permissions.includes(permission))
+  ) {
     throw new ForbiddenError(`The ${permission} permission is required.`);
   }
   return {
@@ -198,9 +202,10 @@ export const updateLeadRecord = async (id, payload, authContext = {}) => {
 };
 
 export const deleteLeadRecord = async (id, authContext = {}) => {
-  const { organizationId } = requireLeadContext(authContext, "crm:edit");
-  await getLeadById(id, organizationId);
-  return deleteLead(id, organizationId);
+  requireLeadContext(authContext, "crm:edit");
+  throw new ForbiddenError(
+    "Lead deletion is disabled until a dedicated authorization permission is approved.",
+  );
 };
 
 export const convertLeadRecord = async (id, authContext = {}) => {

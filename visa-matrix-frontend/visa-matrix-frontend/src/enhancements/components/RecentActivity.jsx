@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import StatusPill from "../../components/StatusPill";
 import { fetchApplications } from "../../services/application.service";
 import { fetchDocuments } from "../../services/documents.service";
-import { getApplications, getDocuments } from "../../services/mockApi";
 import { normalizeApplicationWorkflow } from "../../utils/workflow";
 import { ENABLE_ENHANCEMENTS } from "../config/ui.config";
 
@@ -27,7 +26,7 @@ const activityItemStyle = {
   border: "1px solid rgba(226, 232, 240, 0.92)",
 };
 
-const buildFallbackActivities = (applications, documents) => {
+const buildActivities = (applications, documents) => {
   const recentApplications = applications
     .map((application) => normalizeApplicationWorkflow(application))
     .slice(0, 4)
@@ -69,8 +68,9 @@ const buildFallbackActivities = (applications, documents) => {
 };
 
 export default function RecentActivity() {
-  const [applications, setApplications] = useState(getApplications());
-  const [documents, setDocuments] = useState(getDocuments());
+  const [applications, setApplications] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -78,8 +78,8 @@ export default function RecentActivity() {
     const loadActivityData = async () => {
       try {
         const [nextApplications, nextDocuments] = await Promise.all([
-          fetchApplications(getApplications()),
-          fetchDocuments(getDocuments()),
+          fetchApplications(),
+          fetchDocuments(),
         ]);
 
         if (!isMounted) {
@@ -88,10 +88,9 @@ export default function RecentActivity() {
 
         setApplications(nextApplications);
         setDocuments(nextDocuments);
-      } catch {
+      } catch (loadError) {
         if (isMounted) {
-          setApplications(getApplications());
-          setDocuments(getDocuments());
+          setError(loadError.message ?? "Unable to load recent activity.");
         }
       }
     };
@@ -104,7 +103,7 @@ export default function RecentActivity() {
   }, []);
 
   const activityColumns = useMemo(
-    () => buildFallbackActivities(applications, documents),
+    () => buildActivities(applications, documents),
     [applications, documents],
   );
 
@@ -125,6 +124,7 @@ export default function RecentActivity() {
         </div>
       </div>
 
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div style={activityGridStyle}>
         {Object.entries(activityColumns).map(([columnKey, items]) => (
           <article className="placeholder-card" key={columnKey}>

@@ -6,8 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { toast } from "sonner";
 import { getSignedDocumentUrl } from "@/lib/document-url.mjs";
+import { checklistCatalog } from "@erp/data/documents";
 import {
-  fallbackChecklistCatalog,
   fetchDocuments,
   uploadDocuments,
 } from "@erp/services/documents.service";
@@ -26,16 +26,15 @@ export function ApplicantDocuments({ applicationId }: ApplicantDocumentsProps) {
   const [loading, setLoading] = React.useState(true);
   const [listError, setListError] = React.useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = React.useState(false);
-  const [category, setCategory] = React.useState(String(fallbackChecklistCatalog?.[0] ?? "Passport"));
+  const [category, setCategory] = React.useState(String(checklistCatalog[0] ?? "Passport"));
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [uploadProgress, setUploadProgress] = React.useState(0);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
 
   const fetchApplicationDocuments = React.useCallback(async () => {
-    const result = await fetchDocuments({ includeMeta: true });
-    if (result?.error) throw result.error;
-    const rows = asApiRecords(result?.data);
+    const result = await fetchDocuments({ applicationId });
+    const rows = asApiRecords(result);
     return rows.filter((document) => String(readApiValue(document, ["applicationId", "application_id"]) ?? "") === String(applicationId));
   }, [applicationId]);
 
@@ -107,7 +106,7 @@ export function ApplicantDocuments({ applicationId }: ApplicantDocumentsProps) {
     (groups[documentCategory] ??= []).push(document);
     return groups;
   }, {});
-  const categories = Array.isArray(fallbackChecklistCatalog) && fallbackChecklistCatalog.length > 0 ? fallbackChecklistCatalog : ["Passport"];
+  const categories = checklistCatalog;
 
   return (
     <div className="space-y-6">

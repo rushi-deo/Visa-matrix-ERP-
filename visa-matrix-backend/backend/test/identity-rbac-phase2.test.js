@@ -19,6 +19,10 @@ const state = {
   authRoleName: "Finance",
   authRoleOrganizationId: organizationId,
   authProfileOrganizationId: organizationId,
+  authProfileStatus: "active",
+  authEmailConfirmedAt: null,
+  authFailure: null,
+  failEmployeeActivation: false,
   userListProfiles: [],
   employeeProfileOrganizationId: organizationId,
   captured: [],
@@ -27,12 +31,12 @@ const state = {
 const profile = (id, orgId, fullName, assignedRole = null) => ({
   id,
   organization_id: orgId,
-  email: `${id.slice(0, 8)}@example.test`,
+  email: id === userId ? "auth-user@example.test" : `${id.slice(0, 8)}@example.test`,
   full_name: fullName,
   phone: null,
   avatar_url: null,
   timezone: "UTC",
-  status: "active",
+  status: id === userId ? state.authProfileStatus : "active",
   is_active: true,
   role: "Admin",
   created_at: "2026-01-01T00:00:00.000Z",
@@ -63,6 +67,12 @@ const restServer = createServer((req, res) => {
   state.captured.push({ method: req.method, pathname: url.pathname, search: url.searchParams });
 
   if (url.pathname === "/auth/v1/token") {
+    if (state.authFailure) {
+      return sendJson(res, 400, {
+        code: "invalid_credentials",
+        message: "Invalid login credentials",
+      });
+    }
     return sendJson(res, 200, {
       access_token: "supabase-access-token",
       token_type: "bearer",
@@ -73,6 +83,8 @@ const restServer = createServer((req, res) => {
         aud: "authenticated",
         role: "authenticated",
         email: "auth-user@example.test",
+        email_confirmed_at: state.authEmailConfirmedAt,
+        confirmed_at: state.authEmailConfirmedAt,
         app_metadata: {},
         user_metadata: {},
         created_at: "2026-01-01T00:00:00.000Z",
@@ -81,6 +93,26 @@ const restServer = createServer((req, res) => {
   }
 
   if (url.pathname === "/rest/v1/profiles") {
+    if (req.method === "PATCH") {
+      if (state.failEmployeeActivation) {
+        return sendJson(res, 500, { message: "Profile activation failed" });
+      }
+      if (
+        state.authProfileStatus !== "pending" ||
+        url.searchParams.get("id") !== `eq.${userId}` ||
+        url.searchParams.get("organization_id") !== `eq.${organizationId}` ||
+        url.searchParams.get("status") !== "eq.pending"
+      ) {
+        return sendJson(res, 200, null);
+      }
+      state.authProfileStatus = "active";
+      const current = {
+        ...profile(userId, state.authProfileOrganizationId, "Auth User", state.authRoleName),
+        status: "active",
+        force_password_change: false,
+      };
+      return sendJson(res, 200, current);
+    }
     const requestedId = url.searchParams.get("id")?.replace(/^eq\./, "");
     const requestedOrganization = url.searchParams
       .get("organization_id")
@@ -251,11 +283,118 @@ test("login resolves Auth identity, tenant role, and effective permissions from 
   state.authRoleName = "Finance";
   state.authRoleOrganizationId = organizationId;
   state.authProfileOrganizationId = organizationId;
+  state.authProfileStatus = "active";
+  state.authEmailConfirmedAt = null;
+  state.authFailure = null;
+  state.failEmployeeActivation = false;
   state.captured.length = 0;
 
   const result = await authService.login({
     email: "auth-user@example.test",
     password: "valid-password",
+  });
+
+  test("accepted employee invitations activate only after a confirmed identity signs in", async () => {
+    state.authRoleName = "Finance";
+    state.authRoleOrganizationId = organizationId;
+    state.authProfileOrganizationId = organizationId;
+    state.authProfileStatus = "pending";
+    state.authEmailConfirmedAt = "2026-12-17T10:00:00.000Z";
+    state.authFailure = null;
+    state.failEmployeeActivation = false;
+    state.captured.length = 0;
+
+    const result = await authService.login({
+      email: "auth-user@example.test",
+      password: "user-selected-password",
+    });
+
+    assert.ok(result.token);
+    assert.equal(state.authProfileStatus, "active");
+    assert.ok(state.captured.some(({ method, pathname, search }) =>
+      method === "PATCH" &&
+      pathname === "/rest/v1/profiles" &&
+      search.get("organization_id") === `eq.${organizationId}` &&
+      search.get("status") === "eq.pending",
+    ));
+  });
+
+  test("invitation activation rejects a role assignment from another organization", async () => {
+    state.authRoleOrganizationId = "44444444-4444-4444-8444-444444444444";
+    state.authProfileOrganizationId = organizationId;
+    state.authProfileStatus = "pending";
+    state.authEmailConfirmedAt = "2026-12-17T10:00:00.000Z";
+    state.authFailure = null;
+    state.failEmployeeActivation = false;
+    state.captured.length = 0;
+
+    await assert.rejects(
+      authService.login({
+        email: "auth-user@example.test",
+        password: "user-selected-password",
+      }),
+      { statusCode: 403 },
+    );
+    assert.equal(state.authProfileStatus, "pending");
+    assert.equal(
+      state.captured.some(({ method, pathname }) =>
+        method === "PATCH" && pathname === "/rest/v1/profiles",
+      ),
+      false,
+    );
+
+    state.authRoleOrganizationId = organizationId;
+  });
+
+  test("invalid or expired employee invitations remain pending", async () => {
+    for (const reason of ["invalid credentials", "expired invitation"]) {
+      state.authProfileStatus = "pending";
+      state.authEmailConfirmedAt = null;
+      state.authFailure = reason;
+      await assert.rejects(
+        authService.login({
+          email: "auth-user@example.test",
+          password: "invalid-password",
+        }),
+        { statusCode: 401 },
+      );
+      assert.equal(state.authProfileStatus, "pending");
+    }
+    state.authFailure = null;
+  });
+
+  test("failed tenant-scoped employee activation does not issue a session or change pending state", async () => {
+    state.authProfileStatus = "pending";
+    state.authEmailConfirmedAt = "2026-12-17T10:00:00.000Z";
+    state.authFailure = null;
+    state.failEmployeeActivation = true;
+
+    await assert.rejects(
+      authService.login({
+        email: "auth-user@example.test",
+        password: "user-selected-password",
+      }),
+      { statusCode: 500 },
+    );
+    assert.equal(state.authProfileStatus, "pending");
+    state.failEmployeeActivation = false;
+  });
+
+  test("pending employee profiles are denied protected API access", async () => {
+    state.authProfileStatus = "pending";
+    state.authRoleName = "Finance";
+    state.authRoleOrganizationId = organizationId;
+    state.authProfileOrganizationId = organizationId;
+
+    const app = express();
+    app.get("/protected", authenticateToken, (_req, res) => res.sendStatus(204));
+    const response = await request(app)
+      .get("/protected")
+      .set("Authorization", `Bearer ${applicationToken()}`);
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.message, "User account is inactive");
+    state.authProfileStatus = "active";
   });
   const claims = jwt.verify(result.token, process.env.JWT_SECRET);
 

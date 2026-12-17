@@ -75,7 +75,7 @@ export default function HRDashboardWorkspace() {
     );
   }
 
-  const metrics = data.dashboard.metrics;
+  const metrics = data.dashboard;
   const departments = new Set((data.employees.items ?? []).map((employee) => employee.department)).size;
 
   return (
@@ -97,7 +97,7 @@ export default function HRDashboardWorkspace() {
         <StatCard title="Total Employees" value={metrics.totalEmployees} icon="TE" color="#2563EB" />
         <StatCard title="Active Employees" value={metrics.activeEmployees} icon="AE" color="#16A34A" />
         <StatCard title="Departments" value={metrics.departments ?? departments} icon="DS" color="#0F766E" />
-        <StatCard title="Pending Approvals" value={data.dashboard.highlights.approvalsPending} icon="PA" color="#F97316" />
+        <StatCard title="Pending Activations" value={metrics.pendingReviews} icon="PA" color="#F97316" />
       </section>
 
       <section className="hr-workspace-grid">

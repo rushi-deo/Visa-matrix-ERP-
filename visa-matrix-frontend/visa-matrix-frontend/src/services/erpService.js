@@ -1,5 +1,3 @@
-import { checklistCatalog, documents } from "../data/documents";
-
 export const workflowStages = [
   "Lead",
   "Consultation",
@@ -41,13 +39,27 @@ export const updateApplicationWorkflow = (
 });
 
 export const getChecklistForVisaType = (visaType, checklists) =>
-  checklists?.[visaType] ?? checklistCatalog;
+  checklists?.[visaType] ?? [];
 
 export const getUploadedDocumentsForApplication = (
   applicationId,
-  documentRows = documents,
+  documentRows = [],
 ) =>
   documentRows.filter((document) => document.applicationId === applicationId);
+
+export const formatCurrency = (value, currency = "INR") => {
+  const amount = Number(value) || 0;
+  const currencyCode = String(currency || "INR").toUpperCase();
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: currencyCode,
+    }).format(amount);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return `${amount.toLocaleString("en-IN")} ${currencyCode}`;
+  }
+};
 
 export const getMissingDocuments = (
   application,
@@ -68,20 +80,34 @@ export const getMissingDocuments = (
   return required.filter((documentName) => !uploadedNames.has(documentName));
 };
 
-const parseDate = (value) => new Date(`${value}T00:00:00`);
+const parseDate = (value) => new Date(
+  value && String(value).length === 10 ? `${value}T00:00:00` : value,
+);
 
-export const formatDate = (value) =>
-  new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+export const formatDate = (value) => {
+  if (!value) return "";
+  const date = new Date(
+    String(value).length === 10 ? `${value}T00:00:00` : value,
+  );
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+};
 
 export const getPaymentReminderAlerts = (paymentRows) => {
   const today = new Date();
 
   return paymentRows
     .filter((payment) => payment.paymentStatus !== "Paid")
+    .filter((payment) => {
+      if (payment.paymentStatus === "Overdue") return true;
+      const dueDate = parseDate(payment.dueDate);
+      return !Number.isNaN(dueDate.getTime());
+    })
     .map((payment) => {
       const dueDate = parseDate(payment.dueDate);
       const diffInDays = Math.ceil((dueDate - today) / 86400000);
@@ -174,6 +200,10 @@ export const getPageCount = (rows, pageSize) =>
 
 export const buildApplicationFromForm = (values) => ({
   id: `APP-${Date.now().toString().slice(-4)}`,
+  customerId: values.customerId,
+  countryId: values.countryId,
+  visaTypeId: values.visaTypeId,
+  assignedEmployeeId: values.assignedEmployeeId,
   customerName: values.customerName,
   passportNumber: values.passportNumber,
   email: values.email,

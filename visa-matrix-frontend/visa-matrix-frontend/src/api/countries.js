@@ -10,11 +10,10 @@ export const fetchCountries = async () => {
     }
 
     // API returns: { success: true, data: [...] }
-    return Array.isArray(result.data)
-      ? result.data
-      : Array.isArray(result.data?.data)
-        ? result.data.data
-        : [];
+    const payload = result.data?.data ?? result.data;
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload?.items)) return payload.items;
+    throw new Error("The Countries API returned an invalid collection response.");
   } catch (error) {
     console.error("Error fetching countries:", error);
     throw error;

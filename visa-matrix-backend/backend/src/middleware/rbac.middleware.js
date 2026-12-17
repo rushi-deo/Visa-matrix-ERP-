@@ -48,7 +48,7 @@ const loadUserAccessProfile = async (userId) => {
   if (
     profile &&
     (profile.is_active === false ||
-      ["inactive", "suspended", "deleted"].includes(profile.status))
+      ["pending", "inactive", "suspended", "deleted"].includes(profile.status))
   ) {
     return {
       blocked: true,

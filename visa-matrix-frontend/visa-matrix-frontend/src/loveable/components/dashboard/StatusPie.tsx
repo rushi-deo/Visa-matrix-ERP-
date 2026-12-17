@@ -3,10 +3,16 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recha
 
 type StatusSlice = { name: string; value: number; color: string };
 
-export function StatusPie({ data }: { data: StatusSlice[] }) {
+export function StatusPie({
+  data,
+  title = "Application Status",
+}: {
+  data: StatusSlice[];
+  title?: string;
+}) {
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Application Status</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
       <CardContent className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>

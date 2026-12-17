@@ -32,16 +32,14 @@ export const createEmployeeSchema = z.object({
   fullName: z.string().min(2).max(120),
   phone: z.string().min(6).max(30).optional(),
   departmentId: z.string().uuid().optional().nullable(),
-  roleId: z.string().uuid().optional().nullable(),
+  roleId: z.string().uuid(),
   branchId: z.string().uuid().optional().nullable(),
   reportingManagerId: z.string().uuid().optional().nullable(),
   designation: z.string().max(120).optional(),
   joiningDate: z.string().date().optional(),
   employeeCode: z.string().max(40).optional(),
   profilePhoto: z.string().url().optional(),
-  status: z
-    .enum(["pending", "active", "suspended", "inactive"])
-    .optional(),
+  status: z.literal("pending").optional(),
 }).strict();
 
 export const updateEmployeeSchema = z.object({

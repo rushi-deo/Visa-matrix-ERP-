@@ -16,6 +16,30 @@ export const fetchApplicationsForReport = async (authContext) => {
   return data || [];
 };
 
+export const fetchCountriesForReport = async (countryIds) => {
+  if (!countryIds.length) return [];
+  const { data, error } = await supabase
+    .from("countries")
+    .select("id, country_name")
+    .in("id", countryIds);
+  if (error) {
+    throw fromSupabaseError(error, "Failed to load country names for report.");
+  }
+  return data || [];
+};
+
+export const fetchVisaTypesForReport = async (visaTypeIds) => {
+  if (!visaTypeIds.length) return [];
+  const { data, error } = await supabase
+    .from("visa_types")
+    .select("id, visa_name")
+    .in("id", visaTypeIds);
+  if (error) {
+    throw fromSupabaseError(error, "Failed to load visa types for report.");
+  }
+  return data || [];
+};
+
 export const fetchPaymentsForReport = async (authContext) => {
   const organizationId = getRequiredOrganizationId(authContext);
   const { data, error } = await supabase

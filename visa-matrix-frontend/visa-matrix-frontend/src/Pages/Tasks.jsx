@@ -1,21 +1,51 @@
 import React from "react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import DataTable from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import StatCard from "../components/StatCard";
 import StatusPill from "../components/StatusPill";
 import TablePagination from "../components/TablePagination";
 import DashboardLayout from "../layout/DashboardLayout";
-import { getTasks } from "../services/mockApi";
+import { fetchTasks } from "../services/tasks.service";
 import { formatDate, getPageCount, paginateRows } from "../services/erpService";
 
 export default function Tasks() {
-  const [tasks] = useState(getTasks());
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchValue, setSearchValue] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [page, setPage] = useState(1);
 
-  const filteredTasks = tasks.filter((task) => {
+  useEffect(() => {
+    let active = true;
+    fetchTasks()
+      .then((items) => {
+        if (active) setTasks(items);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message ?? "Unable to load tasks.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const normalizedTasks = useMemo(() => tasks.map((task) => ({
+    ...task,
+    title: task.title ?? task.task_title ?? "",
+    application: task.application_id ?? task.application ?? "",
+    assignedAgent: task.assigned_to ?? task.assignedAgent ?? "",
+    dueDate: task.due_date ?? task.dueDate ?? "",
+    status: task.status ?? task.task_status ?? "",
+    priority: task.priority
+      ? `${String(task.priority)[0].toUpperCase()}${String(task.priority).slice(1).toLowerCase()}`
+      : "",
+  })), [tasks]);
+  const filteredTasks = normalizedTasks.filter((task) => {
     const matchesSearch = [
       task.title,
       task.application,
@@ -53,7 +83,9 @@ export default function Tasks() {
     },
   ];
 
-  const highPriorityTasks = tasks.filter((task) => task.priority === "High");
+  const highPriorityTasks = normalizedTasks.filter(
+    (task) => String(task.priority).toLowerCase() === "high",
+  );
 
   return (
     <DashboardLayout>
@@ -62,10 +94,13 @@ export default function Tasks() {
         description="Manage case assignments, due dates, priorities, and workflow follow-ups for the team."
       />
 
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading ? <p role="status">Loading tasks from the backend...</p> : null}
+
       <section className="summary-grid">
         <StatCard
           title="Open Tasks"
-          value={tasks.filter((task) => task.status !== "Completed").length}
+          value={normalizedTasks.filter((task) => !["completed", "done", "closed"].includes(String(task.status).toLowerCase())).length}
           icon="OT"
           color="#2563EB"
         />
@@ -77,7 +112,7 @@ export default function Tasks() {
         />
         <StatCard
           title="Completed"
-          value={tasks.filter((task) => task.status === "Completed").length}
+          value={normalizedTasks.filter((task) => ["completed", "done", "closed"].includes(String(task.status).toLowerCase())).length}
           icon="CP"
           color="#22C55E"
         />
@@ -126,7 +161,7 @@ export default function Tasks() {
           <DataTable
             caption="Task management table"
             columns={columns}
-            emptyMessage="No tasks match the current filters."
+            emptyMessage={loading ? "Loading tasks..." : error ? "Tasks could not be loaded." : "No tasks match the current filters."}
             rowKey="id"
             rows={visibleTasks}
           />

@@ -1,8 +1,10 @@
 import {
   fetchApplicationsForReport,
+  fetchCountriesForReport,
   fetchPaymentsForReport,
   fetchTasksForReport,
   fetchUsersForReport,
+  fetchVisaTypesForReport,
 } from "./report.repository.js";
 import { normalizeRoleCode } from "../../config/rbac.js";
 
@@ -16,6 +18,18 @@ const getPaymentStatus = (payment) => {
 
 export const getApplicationsReport = async (authContext) => {
   const applications = await fetchApplicationsForReport(authContext);
+  const countryIds = [...new Set(applications.map((application) => application.country_id).filter(Boolean))];
+  const visaTypeIds = [...new Set(applications.map((application) => application.visa_type_id).filter(Boolean))];
+  const [countries, visaTypes] = await Promise.all([
+    fetchCountriesForReport(countryIds),
+    fetchVisaTypesForReport(visaTypeIds),
+  ]);
+  const countryNames = new Map(
+    countries.map((country) => [String(country.id), country.country_name]),
+  );
+  const visaTypeNames = new Map(
+    visaTypes.map((visaType) => [String(visaType.id), visaType.visa_name]),
+  );
 
   const byStatus = applications.reduce((result, application) => {
     const key = getApplicationStatus(application);
@@ -28,11 +42,27 @@ export const getApplicationsReport = async (authContext) => {
     result[key] = (result[key] || 0) + 1;
     return result;
   }, {});
+  const byCountryName = applications.reduce((result, application) => {
+    const key = application.country_id
+      ? countryNames.get(String(application.country_id)) || "Unlisted country"
+      : "Country not specified";
+    result[key] = (result[key] || 0) + 1;
+    return result;
+  }, {});
+  const byVisaType = applications.reduce((result, application) => {
+    const key = application.visa_type_id
+      ? visaTypeNames.get(String(application.visa_type_id)) || "Unlisted visa type"
+      : "Visa type not specified";
+    result[key] = (result[key] || 0) + 1;
+    return result;
+  }, {});
 
   return {
     total: applications.length,
     byStatus,
     byCountry,
+    byCountryName,
+    byVisaType,
   };
 };
 
@@ -40,7 +70,7 @@ export const getRevenueReport = async (authContext) => {
   const payments = await fetchPaymentsForReport(authContext);
 
   const totals = payments.reduce((result, payment) => {
-    const currency = payment.currency || "UNKNOWN";
+    const currency = String(payment.currency || "UNKNOWN").trim().toUpperCase();
     const amount = Number(payment.amount || 0);
 
     if (!result[currency]) {

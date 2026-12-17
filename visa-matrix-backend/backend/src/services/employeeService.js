@@ -1,6 +1,14 @@
+import { randomInt } from "node:crypto";
 import supabase from "../config/supabase.js";
 import { recordAuditEvent } from "../core/audit.js";
-import { ForbiddenError, NotFoundError } from "../core/errors.js";
+import {
+  AppError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  RequestValidationError,
+} from "../core/errors.js";
+import logger from "../core/logger.js";
 import { hasRoleAccess, normalizeEnterpriseRole } from "../config/rbac.js";
 import {
   buildWorkflowMetadata,
@@ -30,8 +38,64 @@ export function canManageAllEmployees(actor) {
 
 function generateEmployeeCode() {
   const year = new Date().getFullYear();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
+  const suffix = randomInt(1000, 10000);
   return `VM-${year}-${suffix}`;
+}
+
+async function cleanupEmployeeProvisioning({
+  userId,
+  organizationId,
+  reason,
+}) {
+  const failures = [];
+  const cleanupSteps = [
+    ["employee_role", () =>
+      supabase.from("user_roles").delete().eq("user_id", userId)],
+    ["employee_profile", () =>
+      supabase.from("profiles").delete()
+        .eq("id", userId)
+        .eq("organization_id", organizationId)],
+    ["auth_invitation", () => supabase.auth.admin.deleteUser(userId)],
+  ];
+
+  for (const [step, cleanup] of cleanupSteps) {
+    try {
+      const { error } = await cleanup();
+      if (error) failures.push({ step, message: error.message });
+    } catch (error) {
+      failures.push({
+        step,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (failures.length) {
+    logger.error("Employee invitation cleanup was incomplete", {
+      userId,
+      organizationId,
+      reason,
+      failures,
+    });
+  }
+
+  return failures;
+}
+
+function throwProvisioningFailure(error, userId, organizationId, reason, failures) {
+  if (!failures.length) throw error;
+
+  throw new AppError(
+    "Employee invitation failed and cleanup was incomplete. Contact an administrator.",
+    500,
+    {
+      userId,
+      organizationId,
+      reason,
+      cause: error instanceof Error ? error.message : String(error),
+      cleanupFailures: failures,
+    },
+  );
 }
 
 async function assertOrganizationReference(tableName, recordId, organizationId) {
@@ -287,17 +351,23 @@ export async function createEmployeeRecord(actor, payload) {
     joiningDate,
     employeeCode,
     profilePhoto,
-    status = "pending",
   } = payload;
 
+  if (!roleId) {
+    throw new RequestValidationError("An organization role is required for every employee invitation.");
+  }
   await assertEmployeeReferences(payload, organizationId);
   await validateManagerAssignment(null, reportingManagerId, organizationId);
 
-  const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+  const { data: authData, error: authError } = await supabase.auth.admin.inviteUserByEmail(
     email,
-    password: Math.random().toString(36).slice(-12),
-    email_confirm: true,
-  });
+    {
+      data: {
+        full_name: fullName,
+        organization_id: organizationId,
+      },
+    },
+  );
   if (authError) throw authError;
 
   const code = employeeCode || generateEmployeeCode();
@@ -316,7 +386,7 @@ export async function createEmployeeRecord(actor, payload) {
       department_id: departmentId || null,
       branch_id: branchId || null,
       reporting_manager_id: reportingManagerId || null,
-      status,
+      status: "pending",
       force_password_change: true,
       created_by: actorId,
       metadata: buildWorkflowMetadata(),
@@ -325,8 +395,18 @@ export async function createEmployeeRecord(actor, payload) {
     .single();
 
   if (profileError) {
-    await supabase.auth.admin.deleteUser(authData.user.id).catch(() => null);
-    throw profileError;
+    const cleanupFailures = await cleanupEmployeeProvisioning({
+      userId: authData.user.id,
+      organizationId,
+      reason: "profile_insert_failed",
+    });
+    throwProvisioningFailure(
+      profileError,
+      authData.user.id,
+      organizationId,
+      "profile_insert_failed",
+      cleanupFailures,
+    );
   }
 
   if (roleId) {
@@ -335,13 +415,37 @@ export async function createEmployeeRecord(actor, payload) {
       role_id: roleId,
     });
     if (assignmentError) {
-      await supabase.from("profiles").delete().eq("id", profile.id).eq("organization_id", organizationId);
-      await supabase.auth.admin.deleteUser(authData.user.id).catch(() => null);
-      throw assignmentError;
+      const cleanupFailures = await cleanupEmployeeProvisioning({
+        userId: profile.id,
+        organizationId,
+        reason: "role_assignment_failed",
+      });
+      throwProvisioningFailure(
+        assignmentError,
+        profile.id,
+        organizationId,
+        "role_assignment_failed",
+        cleanupFailures,
+      );
     }
   }
 
-  await logAudit(actor, "employee_created", profile.id, null, profile);
+  try {
+    await logAudit(actor, "employee_created", profile.id, null, profile);
+  } catch (error) {
+    const cleanupFailures = await cleanupEmployeeProvisioning({
+      userId: profile.id,
+      organizationId,
+      reason: "audit_write_failed",
+    });
+    throwProvisioningFailure(
+      error,
+      profile.id,
+      organizationId,
+      "audit_write_failed",
+      cleanupFailures,
+    );
+  }
   return mapEmployeeRecord(profile);
 }
 
@@ -361,6 +465,14 @@ export async function updateEmployeeRecord(actor, employeeId, payload) {
   const { data: oldRow, error: currentError } = await currentQuery.maybeSingle();
   if (currentError) throw currentError;
   if (!oldRow) throw new NotFoundError("Employee not found.");
+  if (
+    String(oldRow.status).toLowerCase() === "pending" &&
+    String(payload.status || "").toLowerCase() === "active"
+  ) {
+    throw new ConflictError(
+      "Pending employees can only be activated by completing the invitation sign-in.",
+    );
+  }
 
   const nextDepartmentId = payload.departmentId !== undefined ? payload.departmentId : oldRow.department_id;
   const currentRole = await getUserRoleWithDetails(employeeId, organizationId);

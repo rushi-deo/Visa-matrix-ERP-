@@ -34,8 +34,10 @@ function TopNavbarForPath({ pathname }) {
   const { canAccess, currentUser, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationSnapshot, setNotificationSnapshot] = useState({ userId: null, items: [] });
+  const [notificationError, setNotificationError] = useState("");
   const [searchValue, setSearchValue] = useState("");
   const [searchSnapshot, setSearchSnapshot] = useState({ userId: null, query: "", items: [] });
+  const [searchError, setSearchError] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchContainerRef = useRef(null);
   const notifications = currentUser && canAccess("notifications", "view") && notificationSnapshot.userId === currentUser.id
@@ -75,10 +77,16 @@ function TopNavbarForPath({ pathname }) {
     let isMounted = true;
 
     const loadNotifications = async () => {
-      const nextNotifications = await fetchNotifications();
-
-      if (isMounted) {
-        setNotificationSnapshot({ userId: currentUser.id, items: nextNotifications });
+      try {
+        const nextNotifications = await fetchNotifications();
+        if (isMounted) {
+          setNotificationSnapshot({ userId: currentUser.id, items: nextNotifications });
+          setNotificationError("");
+        }
+      } catch (error) {
+        if (isMounted) {
+          setNotificationError(error.message ?? "Unable to load notifications.");
+        }
       }
     };
 
@@ -120,11 +128,13 @@ function TopNavbarForPath({ pathname }) {
         const nextResults = await searchWorkspace(searchValue);
         if (isActive) {
           setSearchSnapshot({ userId: currentUser.id, query: searchValue, items: nextResults });
+          setSearchError("");
           setSearchOpen(true);
         }
-      } catch {
+      } catch (error) {
         if (isActive) {
           setSearchSnapshot({ userId: currentUser.id, query: searchValue, items: [] });
+          setSearchError(error.message ?? "Unable to search the workspace.");
         }
       }
     }, 250);
@@ -169,6 +179,7 @@ function TopNavbarForPath({ pathname }) {
               type="search"
               onChange={(event) => {
                 setSearchValue(event.target.value);
+                setSearchError("");
                 setSearchOpen(true);
               }}
               onFocus={() => {
@@ -201,7 +212,11 @@ function TopNavbarForPath({ pathname }) {
                 zIndex: 20,
               }}
             >
-              {searchLoading ? (
+              {searchError ? (
+                <div role="alert" style={{ padding: "12px 14px", color: "#b91c1c" }}>
+                  {searchError}
+                </div>
+              ) : searchLoading ? (
                 <div style={{ padding: "12px 14px", color: "#64748b" }}>Searching workspace...</div>
               ) : visibleSearchResults.length > 0 ? (
                 visibleSearchResults.map((result) => (
@@ -241,7 +256,8 @@ function TopNavbarForPath({ pathname }) {
         <button
           className="top-navbar__icon-button"
           type="button"
-          aria-label="Notifications"
+          aria-label={notificationError ? "Notifications unavailable" : "Notifications"}
+          title={notificationError || "Notifications"}
           onClick={() => navigate("/communication")}
         >
           <svg viewBox="0 0 20 20" fill="none">

@@ -1,316 +1,273 @@
-import apiClient, { extractResponseData } from "../../../services/apiClient";
-import { createHrMockState } from "../data/mockHrData";
+import apiClient, { extractResponseData } from "../../../services/apiClient.js";
 
-let mockState = createHrMockState();
-
-const withFallback = async (request, fallback) => {
-  try {
-    return await request();
-  } catch {
-    return fallback();
-  }
+const getCollection = (response, label) => {
+  const payload = extractResponseData(response);
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  throw new Error(`The ${label} API returned an invalid collection response.`);
 };
 
-const wrapCollection = (items) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: items.length || 10,
-  totalPages: 1,
+const getRecord = (response, label) => {
+  const payload = extractResponseData(response);
+  if (!payload || Array.isArray(payload) || typeof payload !== "object") {
+    throw new Error(`The ${label} API returned an invalid record response.`);
+  }
+  return payload;
+};
+
+const normalizeEmployee = (employee) => ({
+  ...employee,
+  employee_code: employee.employeeId ?? employee.employee_code ?? "",
+  name: employee.fullName ?? employee.full_name ?? employee.name ?? "",
+  job_title: employee.designation ?? employee.job_title ?? "",
+  department:
+    typeof employee.department === "object"
+      ? employee.department?.name ?? ""
+      : employee.department ?? "",
+  location:
+    typeof employee.branch === "object"
+      ? employee.branch?.name ?? ""
+      : employee.branch ?? "",
+  reporting_manager:
+    typeof employee.reportingTo === "object"
+      ? employee.reportingTo?.fullName ?? ""
+      : employee.reporting_manager ?? "",
+  role_template: employee.role?.name ?? employee.role_template ?? "",
+  status: employee.employmentStatus ?? employee.status ?? "",
 });
 
-export const hrWorkspaceApi = {
-  async getDashboard() {
-    return withFallback(
-      async () => extractResponseData(await apiClient.get("/v1/hr/dashboard")),
-      async () => structuredClone(mockState.dashboard),
-    );
-  },
-  async getEmployees(params = {}) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.get("/v1/hr/employees", { params }),
-        ),
-      async () => {
-        const search = String(params.search ?? "").toLowerCase();
-        const department = String(params.department ?? "All");
-        const status = String(params.status ?? "All").toLowerCase();
-        const filtered = mockState.employees.filter(
-          (employee) =>
-            (!search ||
-              [
-                employee.name,
-                employee.email,
-                employee.department,
-                employee.job_title,
-                employee.role_template,
-              ]
-                .join(" ")
-                .toLowerCase()
-                .includes(search)) &&
-            (department === "All" || employee.department === department) &&
-            (status === "all" || employee.status === status),
-        );
-
-        return wrapCollection(structuredClone(filtered));
-      },
-    );
-  },
-  async createEmployee(payload) {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.post("/v1/hr/employees", payload)),
-      async () => {
-        const record = {
-          id: `emp-${Date.now()}`,
-          employee_code: payload.employeeCode,
-          name: payload.fullName,
-          email: payload.email,
-          phone: payload.phone,
-          date_of_joining: payload.dateOfJoining,
-          department: payload.department,
-          designation: payload.designation,
-          job_title: payload.designation,
-          location: payload.branch,
-          reporting_manager: payload.manager,
-          team_lead: payload.teamLead,
-          branch: payload.branch,
-          role_template: payload.roleTemplate,
-          status: payload.status,
-          attrition_risk: "low",
-        };
-
-        mockState.employees = [record, ...mockState.employees];
-        mockState.dashboard.metrics.totalEmployees += 1;
-        if (record.status === "active") {
-          mockState.dashboard.metrics.activeEmployees += 1;
-        }
-        mockState.auditLogs = [
-          {
-            id: `hr-audit-${Date.now()}`,
-            actor: "HR Workspace",
-            event: "Employee created",
-            target: record.name,
-            created_at: new Date().toISOString(),
-          },
-          ...mockState.auditLogs,
-        ];
-
-        return structuredClone(record);
-      },
-    );
-  },
-  async getRoleTemplates() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/role-templates")),
-      async () => wrapCollection(structuredClone(mockState.roleTemplates)),
-    );
-  },
-  async updateRoleTemplatePermissions(roleName, permissions) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.put(`/v1/hr/role-templates/${roleName}/permissions`, {
-            permissions,
-          }),
-        ),
-      async () => {
-        mockState.roleTemplates = mockState.roleTemplates.map((roleTemplate) =>
-          roleTemplate.name === roleName
-            ? { ...roleTemplate, permissions }
-            : roleTemplate,
-        );
-        return structuredClone(
-          mockState.roleTemplates.find(
-            (roleTemplate) => roleTemplate.name === roleName,
-          ),
-        );
-      },
-    );
-  },
-  async getDepartments() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/departments")),
-      async () => wrapCollection(structuredClone(mockState.departments)),
-    );
-  },
-  async getAuditLogs() {
-    return withFallback(
-      async () => extractResponseData(await apiClient.get("/v1/hr/audit-logs")),
-      async () => wrapCollection(structuredClone(mockState.auditLogs)),
-    );
-  },
-  async getEmployeeProfile(employeeId) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.get(`/v1/hr/employees/${employeeId}/profile`),
-        ),
-      async () => {
-        const fallbackProfile =
-          mockState.employeeProfiles[employeeId] ??
-          (() => {
-            const employee =
-              mockState.employees.find((item) => item.id === employeeId) ??
-              mockState.employees[0];
-            return {
-              employee,
-              salary: {
-                currency: "INR",
-                tax_regime: "new",
-                salary_components: {
-                  basic: 50000,
-                  hra: 20000,
-                  special_allowance: 10000,
-                  deductions: { pf: 1800, insurance: 600 },
-                },
-              },
-              attendance: [
-                {
-                  id: `att-${employee.id}`,
-                  date: "2026-03-24",
-                  status: "present",
-                  hours_worked: 8.8,
-                },
-              ],
-              leaveHistory: [],
-              performance: [],
-              payroll: [],
-            };
-          })();
-
-        return structuredClone(fallbackProfile);
-      },
-    );
-  },
-  async getPayrollLogs() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/payroll/logs")),
-      async () => wrapCollection(structuredClone(mockState.payrollLogs)),
-    );
-  },
-  async processPayroll(payload) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.post("/v1/hr/payroll/process", payload),
-        ),
-      async () => {
-        const record = {
-          id: `pay-${Date.now()}`,
-          employee_id: payload.employee_id,
-          pay_period: payload.pay_period,
-          gross_pay: 82500,
-          tax_amount: 8250,
-          net_pay: 74250,
-          status: "processed",
-          processed_at: new Date().toISOString(),
-        };
-        mockState.payrollLogs = [record, ...mockState.payrollLogs];
-        return structuredClone(record);
-      },
-    );
-  },
-  async getWorkflowDefinitions() {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.get("/v1/hr/workflows/definitions"),
-        ),
-      async () =>
-        wrapCollection(structuredClone(mockState.workflowDefinitions)),
-    );
-  },
-  async createWorkflowDefinition(payload) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.post("/v1/hr/workflows/definitions", payload),
-        ),
-      async () => {
-        const definition = { id: `wf-${Date.now()}`, ...payload };
-        mockState.workflowDefinitions = [
-          definition,
-          ...mockState.workflowDefinitions,
-        ];
-        return structuredClone(definition);
-      },
-    );
-  },
-  async getWorkflowInstances() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/workflows/instances")),
-      async () => wrapCollection(structuredClone(mockState.workflowInstances)),
-    );
-  },
-  async getCandidates() {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.get("/v1/hr/recruitment/candidates"),
-        ),
-      async () => wrapCollection(structuredClone(mockState.candidates)),
-    );
-  },
-  async moveCandidateStage(candidateId, toStage) {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.post(
-            `/v1/hr/recruitment/candidates/${candidateId}/stage`,
-            { toStage },
-          ),
-        ),
-      async () => {
-        mockState.candidates = mockState.candidates.map((candidate) =>
-          candidate.id === candidateId
-            ? { ...candidate, stage: toStage }
-            : candidate,
-        );
-        return structuredClone(
-          mockState.candidates.find(
-            (candidate) => candidate.id === candidateId,
-          ),
-        );
-      },
-    );
-  },
-  async getPerformanceDashboard() {
-    return withFallback(
-      async () =>
-        extractResponseData(
-          await apiClient.get("/v1/hr/performance/dashboard"),
-        ),
-      async () => structuredClone(mockState.performanceDashboard),
-    );
-  },
-  async getPerformanceReviews() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/performance/reviews")),
-      async () => wrapCollection(structuredClone(mockState.performanceReviews)),
-    );
-  },
-  async getNotifications() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/notifications")),
-      async () => wrapCollection(structuredClone(mockState.notifications)),
-    );
-  },
-  async getAiInsights() {
-    return withFallback(
-      async () =>
-        extractResponseData(await apiClient.get("/v1/hr/ai/insights")),
-      async () => structuredClone(mockState.aiInsights),
-    );
-  },
-  resetMockState() {
-    mockState = createHrMockState();
-  },
+const unsupported = (feature) => {
+  throw new Error(
+    `${feature} is not available from the authenticated backend API.`,
+  );
 };
+
+const permissionModules = {
+  CRM: "crm",
+  Applications: "applications",
+  Documents: "documents",
+  Payments: "payments",
+  HR: "hr",
+  Reports: "reports",
+  Notifications: "notifications",
+  Workflow: "workflows",
+};
+
+const toPermissionMatrix = (permissions) =>
+  permissions.reduce((matrix, permission) => {
+    const moduleName =
+      Object.keys(permissionModules).find(
+        (label) => permissionModules[label] === permission.module,
+      ) ?? permission.module;
+    const action = permission.action
+      ? `${permission.action[0].toUpperCase()}${permission.action.slice(1)}`
+      : "";
+    if (!moduleName || !action) return matrix;
+    matrix[moduleName] = [...(matrix[moduleName] ?? []), action];
+    return matrix;
+  }, {});
+
+export const createHrWorkspaceApi = (client = apiClient) => {
+  const getRoles = async () =>
+    getCollection(await client.get("/admin/roles"), "Roles");
+
+  return {
+    async getDashboard() {
+      return getRecord(
+        await client.get("/employees/dashboard"),
+        "Employee dashboard",
+      );
+    },
+
+    async getEmployees(params = {}) {
+      const { data: response } = await client.get("/employees", {
+        params: {
+          ...params,
+          department: params.department === "All" ? undefined : params.department,
+          status: params.status === "All" ? undefined : params.status,
+        },
+      });
+      if (!Array.isArray(response?.data)) {
+        throw new Error("The Employees API returned an invalid collection response.");
+      }
+      return {
+        items: response.data.map(normalizeEmployee),
+        total: response.total,
+        page: response.page,
+        pageSize: response.pageSize,
+      };
+    },
+
+    async getEmployeeOptions() {
+      const options = getRecord(
+        await client.get("/employees/options"),
+        "Employee options",
+      );
+      for (const key of ["departments", "roles", "branches", "managers"]) {
+        if (!Array.isArray(options[key])) {
+          throw new Error(`The Employee Options API returned invalid ${key}.`);
+        }
+      }
+      return options;
+    },
+
+    async createEmployee(payload) {
+      const response = await client.post("/employees", {
+        email: payload.email,
+        fullName: payload.fullName,
+        phone: payload.phone || undefined,
+        departmentId: payload.departmentId || undefined,
+        roleId: payload.roleId || undefined,
+        branchId: payload.branchId || undefined,
+        reportingManagerId: payload.reportingManagerId || undefined,
+        designation: payload.designation || undefined,
+        joiningDate: payload.dateOfJoining || payload.joiningDate || undefined,
+        employeeCode: payload.employeeCode || undefined,
+        status: "pending",
+      });
+      return normalizeEmployee(getRecord(response, "Employees"));
+    },
+
+    async updateEmployee(employeeId, payload) {
+      const response = await client.patch(`/employees/${employeeId}`, payload);
+      return normalizeEmployee(getRecord(response, "Employees"));
+    },
+
+    async changeEmployeeStatus(employeeId, status) {
+      const response = await client.patch(`/employees/${employeeId}/status`, {
+        status,
+      });
+      return normalizeEmployee(getRecord(response, "Employees"));
+    },
+
+    async getRoleTemplates() {
+      const roles = await getRoles();
+      return {
+        items: await Promise.all(
+          roles.map(async (role) => ({
+            ...role,
+            permissions: toPermissionMatrix(
+              getCollection(
+                await client.get(`/admin/roles/${role.id}/permissions`),
+                "Role permissions",
+              ),
+            ),
+          })),
+        ),
+      };
+    },
+
+    async updateRoleTemplatePermissions(roleName, permissionMatrix) {
+      const [roles, permissions] = await Promise.all([
+        getRoles(),
+        getCollection(await client.get("/admin/permissions"), "Permissions"),
+      ]);
+      const role = roles.find((item) => item.name === roleName);
+      if (!role) throw new Error("The selected role is no longer available.");
+
+      const permissionIds = [];
+      for (const [label, actions] of Object.entries(permissionMatrix)) {
+        const module = permissionModules[label] ?? label.toLowerCase();
+        for (const actionLabel of actions) {
+          const permission = permissions.find(
+            (item) =>
+              item.module === module &&
+              item.action === actionLabel.toLowerCase(),
+          );
+          if (!permission) {
+            throw new Error(
+              `The ${label}:${actionLabel.toLowerCase()} permission is not available.`,
+            );
+          }
+          permissionIds.push(permission.id);
+        }
+      }
+
+      const response = await client.put(
+        `/admin/roles/${role.id}/permissions`,
+        { permissionIds },
+      );
+      return {
+        ...role,
+        permissions: toPermissionMatrix(
+          getCollection(response, "Role permissions"),
+        ),
+      };
+    },
+
+    async getDepartments() {
+      return {
+        items: getCollection(
+          await client.get("/departments"),
+          "Departments",
+        ),
+      };
+    },
+
+    async getAuditLogs() {
+      return {
+        items: getCollection(
+          await client.get("/admin/audit-logs"),
+          "Audit logs",
+        ),
+      };
+    },
+
+    async getEmployeeProfile(employeeId) {
+      const employee = getRecord(
+        await client.get(`/employees/${employeeId}`),
+        "Employees",
+      );
+      return { employee: normalizeEmployee(employee) };
+    },
+
+    async getPayrollLogs() {
+      return unsupported("Payroll");
+    },
+
+    async processPayroll() {
+      return unsupported("Payroll processing");
+    },
+
+    async getWorkflowDefinitions() {
+      return unsupported("HR workflow definitions");
+    },
+
+    async createWorkflowDefinition() {
+      return unsupported("HR workflow creation");
+    },
+
+    async getWorkflowInstances() {
+      return unsupported("HR workflow instances");
+    },
+
+    async getCandidates() {
+      return unsupported("HR recruitment");
+    },
+
+    async moveCandidateStage() {
+      return unsupported("HR recruitment");
+    },
+
+    async getPerformanceDashboard() {
+      return unsupported("HR performance");
+    },
+
+    async getPerformanceReviews() {
+      return unsupported("HR performance");
+    },
+
+    async getNotifications() {
+      return getCollection(
+        await client.get("/notifications"),
+        "Notifications",
+      );
+    },
+
+    async getAiInsights() {
+      return unsupported("HR AI insights");
+    },
+  };
+};
+
+export const hrWorkspaceApi = createHrWorkspaceApi();

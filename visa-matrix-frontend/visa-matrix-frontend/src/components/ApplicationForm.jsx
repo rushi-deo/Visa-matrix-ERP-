@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { normalizeVisaType } from "../utils/visaType";
 
 const createInitialState = (initialValues = {}) => ({
+  customerId: initialValues.customerId ?? initialValues.customer_id ?? "",
   customerName: initialValues.customerName ?? initialValues.customer_name ?? initialValues.leadName ?? "",
   passportNumber: initialValues.passportNumber ?? initialValues.passport_number ?? "",
   email: initialValues.email ?? "",
@@ -20,6 +21,8 @@ const createInitialState = (initialValues = {}) => ({
     initialValues.assigned_to ??
     initialValues.agent_assigned ??
     "",
+  assignedEmployeeId:
+    initialValues.assignedEmployeeId ?? initialValues.assigned_to ?? "",
   leadSource: initialValues.leadSource ?? initialValues.lead_source ?? "",
 });
 
@@ -27,7 +30,10 @@ export default function ApplicationForm({
   initialValues,
   countries = [],
   countryOptions = [],
+  customerOptions,
+  employeeOptions,
   visaTypeOptions = [],
+  onCountryChange,
   onSubmit,
   submitLabel = "Submit",
   readOnly = false,
@@ -37,6 +43,10 @@ export default function ApplicationForm({
 }) {
   const [values, setValues] = useState(() => createInitialState(initialValues));
   const [errors, setErrors] = useState({});
+  const hasCustomerOptions = Array.isArray(customerOptions);
+  const hasEmployeeOptions = Array.isArray(employeeOptions);
+  const availableCustomers = customerOptions ?? [];
+  const availableEmployees = employeeOptions ?? [];
 
   const normalizedCountryOptions = useMemo(() => {
     const safeCountries = Array.isArray(countries) ? countries : [];
@@ -45,15 +55,22 @@ export default function ApplicationForm({
     const options = finalCountries
       .map((country) =>
         typeof country === "string"
-          ? { code: country, name: country }
+          ? { id: null, code: country, name: country }
           : {
+              id: country?.id ?? null,
               code:
+                country?.id ??
                 country?.code ??
                 country?.country_code ??
                 country?.name ??
                 country?.country ??
                 "",
-              name: country?.name ?? country?.country ?? country?.code ?? "",
+              name:
+                country?.country_name ??
+                country?.name ??
+                country?.country ??
+                country?.code ??
+                "",
             },
       )
       .filter((country) => country.code && country.name);
@@ -78,7 +95,14 @@ export default function ApplicationForm({
   const resolvedVisaTypeOptions = useMemo(() => {
     const safeVisaTypeOptions = Array.isArray(visaTypeOptions) ? visaTypeOptions : [];
 
-    if (!values.visaType || safeVisaTypeOptions.includes(values.visaType)) {
+    if (
+      !values.visaType ||
+      safeVisaTypeOptions.some(
+        (option) =>
+          (typeof option === "string" ? option : option.id) === values.visaType ||
+          (typeof option === "string" ? option : option.visa_name ?? option.name) === values.visaType,
+      )
+    ) {
       return safeVisaTypeOptions;
     }
 
@@ -95,10 +119,34 @@ export default function ApplicationForm({
   const handleChange = (event) => {
     const { name, value } = event.target;
 
+    if (name === "customerId") {
+      const customer = availableCustomers.find((option) => option.id === value);
+      setValues((currentValues) => ({
+        ...currentValues,
+        customerId: value,
+        customerName: customer?.full_name ?? customer?.name ?? "",
+        email: customer?.email ?? "",
+        phone: customer?.phone ?? "",
+        passportNumber: customer?.passport_number ?? "",
+      }));
+      return;
+    }
+    if (name === "assignedEmployeeId") {
+      const employee = availableEmployees.find((option) => option.id === value);
+      setValues((currentValues) => ({
+        ...currentValues,
+        assignedEmployeeId: value,
+        agentAssigned: employee?.fullName ?? "",
+      }));
+      return;
+    }
+
     setValues((currentValues) => ({
       ...currentValues,
       [name]: value,
+      ...(name === "destinationCountry" ? { visaType: "" } : {}),
     }));
+    if (name === "destinationCountry") onCountryChange?.(value);
   };
 
   const validate = () => {
@@ -106,6 +154,9 @@ export default function ApplicationForm({
 
     if (!values.customerName.trim()) {
       nextErrors.customerName = "Customer name is required.";
+    }
+    if (hasCustomerOptions && !values.customerId) {
+      nextErrors.customerId = "Select an existing customer.";
     }
 
     if (!values.passportNumber.trim()) {
@@ -132,7 +183,10 @@ export default function ApplicationForm({
       nextErrors.travelDate = "Travel date is required.";
     }
 
-    if (!values.agentAssigned) {
+    if (
+      (hasEmployeeOptions && !values.assignedEmployeeId) ||
+      (!hasEmployeeOptions && !values.agentAssigned)
+    ) {
       nextErrors.agentAssigned = "Assigned agent is required.";
     }
 
@@ -157,10 +211,28 @@ export default function ApplicationForm({
     const selectedCountryName =
       normalizedCountryOptions.find((country) => country.code === values.destinationCountry)
         ?.name ?? values.destinationCountry;
+    const selectedCountry = normalizedCountryOptions.find(
+      (country) => country.code === values.destinationCountry,
+    );
+    const selectedVisaType = resolvedVisaTypeOptions.find(
+      (option) =>
+        (typeof option === "string" ? option : option.id) === values.visaType ||
+        (typeof option === "string" ? option : option.visa_name ?? option.name) === values.visaType,
+    );
 
     onSubmit?.({
       ...values,
       destinationCountry: selectedCountryName,
+      countryId: selectedCountry?.id ?? values.destinationCountry,
+      assignedEmployeeId: values.assignedEmployeeId,
+      visaType:
+        typeof selectedVisaType === "string"
+          ? selectedVisaType
+          : selectedVisaType?.visa_name ?? selectedVisaType?.name ?? values.visaType,
+      visaTypeId:
+        typeof selectedVisaType === "string"
+          ? undefined
+          : selectedVisaType?.id,
     });
   };
 
@@ -174,15 +246,33 @@ export default function ApplicationForm({
       <div className="form-grid">
         <label className="field">
           <span>Customer Name</span>
-          <input
-            disabled={readOnly}
-            name="customerName"
-            onChange={handleChange}
-            placeholder="Enter customer name"
-            type="text"
-            value={values.customerName}
-          />
-          {errors.customerName ? <p className="form-error">{errors.customerName}</p> : null}
+          {hasCustomerOptions ? (
+            <select
+              disabled={readOnly}
+              name="customerId"
+              onChange={handleChange}
+              value={values.customerId}
+            >
+              <option value="">Select an existing customer</option>
+              {availableCustomers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.full_name ?? customer.name} ({customer.email})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              disabled={readOnly}
+              name="customerName"
+              onChange={handleChange}
+              placeholder="Enter customer name"
+              type="text"
+              value={values.customerName}
+            />
+          )}
+          {errors.customerName || errors.customerId ? (
+            <p className="form-error">{errors.customerName ?? errors.customerId}</p>
+          ) : null}
         </label>
 
         <label className="field">
@@ -255,11 +345,18 @@ export default function ApplicationForm({
             value={values.visaType}
           >
             <option value="">Select visa type</option>
-            {resolvedVisaTypeOptions.map((visaType) => (
-              <option key={visaType} value={visaType}>
-                {visaType}
+            {resolvedVisaTypeOptions.map((visaType) => {
+              const value = typeof visaType === "string" ? visaType : visaType.id;
+              const label =
+                typeof visaType === "string"
+                  ? visaType
+                  : visaType.visa_name ?? visaType.name;
+              return (
+              <option key={value} value={value}>
+                {label}
               </option>
-            ))}
+              );
+            })}
           </select>
           {errors.visaType ? <p className="form-error">{errors.visaType}</p> : null}
         </label>
@@ -278,14 +375,30 @@ export default function ApplicationForm({
 
         <label className="field">
           <span>Agent Assigned</span>
-          <input
-            disabled={readOnly}
-            name="agentAssigned"
-            onChange={handleChange}
-            placeholder="Enter assigned agent"
-            type="text"
-            value={values.agentAssigned}
-          />
+          {hasEmployeeOptions ? (
+            <select
+              disabled={readOnly}
+              name="assignedEmployeeId"
+              onChange={handleChange}
+              value={values.assignedEmployeeId}
+            >
+              <option value="">Select an employee</option>
+              {availableEmployees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.fullName}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              disabled={readOnly}
+              name="agentAssigned"
+              onChange={handleChange}
+              placeholder="Enter assigned agent"
+              type="text"
+              value={values.agentAssigned}
+            />
+          )}
           {errors.agentAssigned ? (
             <p className="form-error">{errors.agentAssigned}</p>
           ) : null}

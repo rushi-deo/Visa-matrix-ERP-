@@ -65,7 +65,11 @@ const nonEmptyApplicationBody = (schema) => schema.refine((payload) => Object.ke
 
 export const applicationBodySchema = nonEmptyApplicationBody(applicationFieldsSchema);
 export const applicationCreateBodySchema = nonEmptyApplicationBody(
-  applicationFieldsSchema.extend({ customer_id: z.string().uuid() }),
+  applicationFieldsSchema.extend({
+    customer_id: z.string().uuid(),
+    country_id: z.string().uuid(),
+    visa_type_id: z.string().uuid(),
+  }),
 );
 
 router.use(authMiddleware);

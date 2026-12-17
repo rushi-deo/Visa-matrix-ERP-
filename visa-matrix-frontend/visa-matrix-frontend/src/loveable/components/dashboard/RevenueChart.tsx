@@ -3,10 +3,20 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianG
 
 type RevenuePoint = { month: string; revenue: number };
 
-export function RevenueChart({ data }: { data: RevenuePoint[] }) {
+export function RevenueChart({
+  data,
+  currency,
+}: {
+  data: RevenuePoint[];
+  currency?: string;
+}) {
   return (
     <Card className="col-span-full lg:col-span-2">
-      <CardHeader><CardTitle className="text-base">Revenue Trend</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">
+          Revenue Trend{currency ? ` (${currency})` : ""}
+        </CardTitle>
+      </CardHeader>
       <CardContent className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data}>

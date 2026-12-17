@@ -9,11 +9,11 @@ import TablePagination from "../components/TablePagination";
 import DashboardLayout from "../layout/DashboardLayout";
 import { fetchApplications } from "../services/application.service";
 import {
-  fallbackChecklistCatalog,
-  fallbackVisaDocumentChecklists,
+  deleteDocument,
   fetchDocuments,
   uploadDocuments,
 } from "../services/documents.service";
+import { checklistCatalog, visaDocumentChecklists } from "../data/documents";
 import {
   getChecklistForVisaType,
   getMissingDocuments,
@@ -33,7 +33,6 @@ export default function Documents() {
   const [uploadFiles, setUploadFiles] = useState([]);
   const [uploadState, setUploadState] = useState({
     applicationId: "",
-    uploadedBy: "Operations Team",
     documentName: "Passport",
   });
   const [uploadError, setUploadError] = useState("");
@@ -94,10 +93,7 @@ export default function Documents() {
     };
   }, []);
 
-  const checklistCatalog = Array.isArray(fallbackChecklistCatalog)
-    ? fallbackChecklistCatalog
-    : [];
-  const checklists = fallbackVisaDocumentChecklists;
+  const checklists = visaDocumentChecklists;
   const safeApplications = Array.isArray(applications) ? applications : [];
   const safeDocuments = Array.isArray(documents) ? documents : [];
   const selectedApplication =
@@ -133,17 +129,23 @@ export default function Documents() {
   const pageCount = getPageCount(filteredDocuments, pageSize);
   const visibleDocuments = paginateRows(filteredDocuments, page, pageSize);
 
-  const handleDelete = (documentId) => {
-    setDocuments((currentDocuments) =>
-      currentDocuments.filter((document) => document.id !== documentId),
-    );
+  const handleDelete = async (documentId) => {
+    try {
+      await deleteDocument(documentId);
+      setDocuments((currentDocuments) =>
+        currentDocuments.filter((document) => document.id !== documentId),
+      );
+      setUploadError("");
+    } catch (error) {
+      setUploadError(error.message ?? "Unable to delete document.");
+    }
   };
 
   const handleUploadSubmit = async (event) => {
     event.preventDefault();
 
-    if (!uploadState.applicationId || !uploadState.uploadedBy.trim() || !uploadState.documentName) {
-      setUploadError("Application, uploaded by, and document name are required.");
+    if (!uploadState.applicationId || !uploadState.documentName) {
+      setUploadError("Application and document name are required.");
       return;
     }
 
@@ -156,7 +158,6 @@ export default function Documents() {
       await uploadDocuments({
         applicationId: uploadState.applicationId,
         documentName: uploadState.documentName,
-        uploadedBy: uploadState.uploadedBy,
         files: uploadFiles,
       });
 
@@ -180,10 +181,14 @@ export default function Documents() {
     {
       key: "download",
       label: "Download",
-      render: () => (
-        <button className="link-button" type="button">
-          Download
-        </button>
+      render: (row) => (
+        row.url ? (
+          <a className="link-button" href={row.url} rel="noreferrer" target="_blank">
+            Download
+          </a>
+        ) : (
+          <span className="empty-state">No signed link available</span>
+        )
       ),
     },
     {
@@ -234,7 +239,12 @@ export default function Documents() {
             </label>
           </div>
 
-          {missingDocuments.length > 0 ? (
+          {requiredDocuments.length === 0 ? (
+            <article className="alert-card alert-card--warning">
+              <span className="alert-card__eyebrow">Checklist unavailable</span>
+              <strong>No checklist is configured for this visa type.</strong>
+            </article>
+          ) : missingDocuments.length > 0 ? (
             <article className="alert-card alert-card--warning">
               <span className="alert-card__eyebrow">Missing Documents Alert</span>
               <strong>{missingDocuments.join(", ")}</strong>
@@ -263,8 +273,7 @@ export default function Documents() {
           <span className="profile-card__eyebrow">Checklist Library</span>
           <h3>{selectedApplication?.visaType}</h3>
           <p>
-            Base checklist includes Passport, Bank Statement, Photographs, Travel Insurance,
-            Invitation Letter, and Financial Proof depending on visa type.
+            Reference checklist items are displayed below. Upload and verification records are loaded from the backend.
           </p>
           <div className="tag-list">
             {checklistCatalog.map((item) => (
@@ -356,19 +365,6 @@ export default function Documents() {
                   </option>
                 ))}
               </select>
-            </label>
-
-            <label className="field">
-              <span>Uploaded By</span>
-              <input
-                onChange={(event) =>
-                  setUploadState((currentState) => ({
-                    ...currentState,
-                    uploadedBy: event.target.value,
-                  }))
-                }
-                value={uploadState.uploadedBy}
-              />
             </label>
 
             <label className="field field--full">

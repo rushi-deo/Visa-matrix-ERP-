@@ -4,9 +4,13 @@ import logger from "../../core/logger.js";
 import { createRollbackTransaction } from "../../core/transaction.js";
 import { createInvoice } from "../../services/invoice.service.js";
 import { generateQuotation } from "../../services/quotation.service.js";
+import { deleteInvoiceRecord } from "../invoices/invoice.service.js";
+import { deleteQuotation } from "../Quotation/quotation.repository.js";
+import { deleteTask } from "../tasks/task.repository.js";
 import { eventPublisher } from "../../platform/events/index.js";
 import { getCustomerById } from "../customers/customer.repository.js";
 import {
+  AppError,
   AuthenticationError,
   ForbiddenError,
   RequestValidationError,
@@ -75,6 +79,11 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
   if (!payload.customer_id) {
     throw new RequestValidationError("customer_id is required for every application.");
   }
+  if (!payload.country_id || !payload.visa_type_id) {
+    throw new RequestValidationError(
+      "country_id and visa_type_id are required for every application.",
+    );
+  }
   const transaction = createRollbackTransaction();
   const nextPayload =
     payload.status || payload.application_status
@@ -106,26 +115,27 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
     );
     assertTenantAccess(application, authContext, "application");
 
-    try {
-      eventPublisher.publish({
-        module: "applications",
-        action: "created",
-        entityType: "application",
-        entityId: application.id,
-        actorId: authContext.userId || null,
-        timestamp: new Date().toISOString(),
-        metadata: {
-          source: "application.service.createApplicationRecord",
-          status: resolveApplicationStatus(application),
-          tenantId: authContext.tenantId || null,
-        },
-      });
-    } catch (eventError) {
-      logger.error("Application creation event publish failed", {
-        applicationId: application.id,
-        error: eventError instanceof Error ? eventError.message : eventError,
-      });
+    const quotation = await generateQuotation(application.id, authContext);
+    transaction.addRollback("delete_application_quotation", () =>
+      deleteQuotation(quotation.id, organizationId),
+    );
+    const invoice = await createInvoice(quotation.id, authContext);
+    transaction.addRollback("delete_application_invoice", () =>
+      deleteInvoiceRecord(invoice.id, authContext),
+    );
+
+    const workflow = await executeWorkflowForApplication({
+      triggerKey: "application_created",
+      application,
+      authContext,
+      deferSideEffects: true,
+    });
+    for (const task of workflow.createdTasks) {
+      transaction.addRollback(`delete_application_workflow_task_${task.id}`, () =>
+        deleteTask(task.id, organizationId),
+      );
     }
+
     await recordApplicationStatusHistory({
       applicationId: application.id,
       fromStatus: null,
@@ -150,17 +160,41 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
       entityType: "application",
       entityId: application.id,
       organizationId: application.organization_id,
-      after: application, 
+      after: application,
     });
 
-    const quotation = await generateQuotation(application.id, authContext);
-    const invoice = await createInvoice(quotation.id, authContext);
+    try {
+      await workflow.dispatchSideEffects();
+    } catch (sideEffectError) {
+      logger.error("Application workflow side effects failed after persistence", {
+        applicationId: application.id,
+        error: sideEffectError instanceof Error
+          ? sideEffectError.message
+          : String(sideEffectError),
+        details: sideEffectError?.details || null,
+      });
+    }
 
-    await executeWorkflowForApplication({
-      triggerKey: "application_created",
-      application,
-      authContext,
-    });
+    try {
+      await eventPublisher.publish({
+        module: "applications",
+        action: "created",
+        entityType: "application",
+        entityId: application.id,
+        actorId: authContext.userId || null,
+        timestamp: new Date().toISOString(),
+        metadata: {
+          source: "application.service.createApplicationRecord",
+          status: resolveApplicationStatus(application),
+          tenantId: organizationId,
+        },
+      });
+    } catch (eventError) {
+      logger.error("Application creation event publish failed after persistence", {
+        applicationId: application.id,
+        error: eventError instanceof Error ? eventError.message : eventError,
+      });
+    }
 
     return {
       ...application,
@@ -174,7 +208,18 @@ export const createApplicationRecord = async (payload, authContext = {}) => {
       details: error.details || null,
     });
 
-    await transaction.rollback(error);
+    const cleanupFailures = await transaction.rollback(error);
+    if (cleanupFailures.length) {
+      throw new AppError(
+        "Application creation failed and cleanup was incomplete. Contact an administrator.",
+        500,
+        {
+          applicationId: application?.id || null,
+          cause: error.message,
+          cleanupFailures,
+        },
+      );
+    }
     throw error;
   }
 };

@@ -18,10 +18,16 @@ export const invoiceCreateBodySchema = z.object({
   application_id: z.string().uuid().optional(),
   customer_id: z.string().uuid().optional(),
   customer_name: z.string().trim().min(1).optional(),
-  amount: z.coerce.number().finite().positive(),
+  amount: z.coerce.number().finite().positive()
+    .refine((amount) => Math.abs(amount * 100 - Math.round(amount * 100)) <= 1e-7, {
+      message: "Invoice amount must have at most two decimal places.",
+    }),
   status: z.string().trim().min(1).max(50).optional(),
   notes: z.string().optional(),
-}).strict();
+}).strict().refine(
+  (payload) => !["paid", "partially_paid"].includes(String(payload.status || "").toLowerCase()),
+  { message: "Invoice payment status is managed by recorded payments.", path: ["status"] },
+);
 export const invoiceUpdateBodySchema = z.object({
   application_id: z.string().uuid().nullable().optional(),
   customer_id: z.string().uuid().nullable().optional(),

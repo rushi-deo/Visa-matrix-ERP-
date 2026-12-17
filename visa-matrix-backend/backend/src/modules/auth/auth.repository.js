@@ -35,7 +35,11 @@ export const signInWithPassword = async ({ email, password }) => {
     // Only a credential rejection is safe to present as an invalid login.
     // Network, DNS, project, or provider configuration failures must not be
     // mistaken for a bad password.
-    if (error.code === "invalid_credentials") {
+    if (
+      error.code === "invalid_credentials" ||
+      (error.status === 400 &&
+        /invalid login credentials|invalid credentials/i.test(error.message || ""))
+    ) {
       throw new AuthenticationError("Invalid email or password.");
     }
 
@@ -79,5 +83,29 @@ export const findUserProfileById = async (userId) => {
   }
 
   assertProfileActive(data);
+  return data;
+};
+
+export const activatePendingEmployeeProfile = async (userId, organizationId) => {
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({
+      status: "active",
+      force_password_change: false,
+    })
+    .eq("id", userId)
+    .eq("organization_id", organizationId)
+    .eq("status", "pending")
+    .select("*")
+    .maybeSingle();
+
+  if (error) {
+    throw fromSupabaseError(error, "Failed to activate employee profile.");
+  }
+  if (!data) {
+    throw new AuthenticationError(
+      "Employee invitation is no longer pending or does not belong to this organization.",
+    );
+  }
   return data;
 };

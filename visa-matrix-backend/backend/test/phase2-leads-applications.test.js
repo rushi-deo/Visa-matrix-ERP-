@@ -17,11 +17,14 @@ const applicationB = "aaaaaaaa-0000-4000-8000-000000000001";
 const applicationCrossCustomer = "aaaaaaaa-0000-4000-8000-000000000002";
 const invoiceA = "aaaaaaaa-0000-4000-8000-000000000003";
 const invoiceCrossTenant = "aaaaaaaa-0000-4000-8000-000000000004";
+const countryA = "aaaaaaaa-0000-4000-8000-000000000005";
+const visaTypeA = "aaaaaaaa-0000-4000-8000-000000000006";
 
 const tables = {};
 const requests = [];
 let nextLeadId = 1;
 let conversionHistory = [];
+let failWrites = new Set();
 
 const makeInitialTables = () => ({
   leads: [
@@ -101,8 +104,28 @@ const makeInitialTables = () => ({
       created_at: "2026-01-03T00:00:00.000Z",
     },
   ],
-  countries: [],
-  visa_types: [],
+  countries: [{ id: countryA, country_name: "Canada", name: "Canada" }],
+  visa_types: [{ id: visaTypeA, visa_name: "Visitor", name: "Visitor" }],
+  visa_fees_import: [{
+    id: "eeeeeeee-0000-4000-8000-000000000002",
+    organization_id: organizationA,
+    country_name: "Canada",
+    visa_type: "Visitor",
+    govt_fee: 25,
+    service_fee: 50,
+    consultation_fee: 0,
+  }],
+  quotations: [],
+  application_status_history: [],
+  application_events: [],
+  audit_logs: [{
+    id: "eeeeeeee-0000-4000-8000-000000000003",
+    organization_id: organizationA,
+    action: "previous_audit_event",
+  }],
+  workflow_steps: [],
+  tasks: [],
+  notifications: [],
   payments: [
     { id: "bbbbbbbb-0000-4000-8000-000000000001", invoice_id: invoiceA, organization_id: organizationA, payment_status: "paid", created_at: "2026-01-01T00:00:00.000Z" },
     { id: "bbbbbbbb-0000-4000-8000-000000000002", invoice_id: invoiceCrossTenant, organization_id: organizationA, payment_status: "paid", created_at: "2026-01-02T00:00:00.000Z" },
@@ -176,10 +199,22 @@ const server = createServer(async (request, response) => {
   }
   if (request.method === "GET") {
     const isSingle = request.headers.accept?.includes("vnd.pgrst.object+json");
-    const result = isSingle ? matched[0] ?? null : matched;
+    const addPricingRelations = tableName === "applications" &&
+      url.searchParams.get("select")?.includes("countries(name)");
+    const related = addPricingRelations
+      ? matched.map((application) => ({
+          ...application,
+          countries: tables.countries.find((country) => country.id === application.country_id) || null,
+          visa_types: tables.visa_types.find((visaType) => visaType.id === application.visa_type_id) || null,
+        }))
+      : matched;
+    const result = isSingle ? related[0] ?? null : related;
     return sendJson(response, 200, result, { "content-range": `0-${Math.max(matched.length - 1, 0)}/${matched.length}` });
   }
   if (request.method === "POST") {
+    if (failWrites.has(`POST:${tableName}`)) {
+      return sendJson(response, 500, { message: `Injected ${tableName} write failure` });
+    }
     const inserted = (Array.isArray(body) ? body : [body]).map((item) => ({
       ...item,
       id: item.id || `dddddddd-0000-4000-8000-${String(nextLeadId++).padStart(12, "0")}`,
@@ -196,8 +231,19 @@ const server = createServer(async (request, response) => {
     return sendJson(response, 200, isSingle ? updated[0] ?? null : updated);
   }
   if (request.method === "DELETE") {
+    if (failWrites.has(`DELETE:${tableName}`)) {
+      return sendJson(response, 500, { message: `Injected ${tableName} cleanup failure` });
+    }
     const removed = new Set(matched);
     tables[tableName] = rows.filter((row) => !removed.has(row));
+    if (tableName === "applications") {
+      const removedIds = new Set([...removed].map((row) => row.id));
+      for (const childTable of ["application_status_history", "application_events", "tasks"]) {
+        tables[childTable] = tables[childTable].filter(
+          (row) => !removedIds.has(row.application_id),
+        );
+      }
+    }
     const isSingle = request.headers.accept?.includes("vnd.pgrst.object+json");
     return sendJson(response, 200, isSingle ? matched[0] ?? null : matched);
   }
@@ -231,6 +277,7 @@ beforeEach(() => {
   requests.length = 0;
   conversionHistory = [];
   nextLeadId = 1;
+  failWrites = new Set();
 });
 
 after(async () => {
@@ -391,7 +438,11 @@ test("backend application operations preserve legacy organization codes while en
 test("applications reject cross-organization application and customer references on reads, creates, updates, and deletes", async () => {
   await assert.rejects(applicationService.getApplication(applicationB, actorA), { statusCode: 404 });
   await assert.rejects(applicationService.getApplication(applicationCrossCustomer, actorA), { statusCode: 403 });
-  await assert.rejects(applicationService.createApplicationRecord({ customer_id: customerB }, actorA), { statusCode: 404 });
+  await assert.rejects(applicationService.createApplicationRecord({
+    customer_id: customerB,
+    country_id: countryA,
+    visa_type_id: visaTypeA,
+  }, actorA), { statusCode: 404 });
   await assert.rejects(applicationService.updateApplicationRecord(applicationA, { customer_id: customerB }, actorA), { statusCode: 404 });
   await assert.rejects(applicationService.deleteApplicationRecord(applicationB, actorA), { statusCode: 404 });
 
@@ -403,6 +454,8 @@ test("applications reject cross-organization application and customer references
 test("applications reject cross-organization employee references and require a customer", async () => {
   await assert.rejects(applicationService.createApplicationRecord({
     customer_id: customerA,
+    country_id: countryA,
+    visa_type_id: visaTypeA,
     assigned_to: staffB,
   }, actorA), { statusCode: 403 });
   await assert.rejects(applicationService.updateApplicationRecord(applicationA, {
@@ -410,7 +463,115 @@ test("applications reject cross-organization employee references and require a c
   }, actorA), { statusCode: 403 });
   await assert.rejects(applicationService.createApplicationRecord({}, actorA), { statusCode: 400 });
   assert.equal(applicationRoutes.applicationCreateBodySchema.safeParse({}).success, false);
-  assert.equal(applicationRoutes.applicationCreateBodySchema.safeParse({ customer_id: customerA }).success, true);
+  assert.equal(applicationRoutes.applicationCreateBodySchema.safeParse({
+    customer_id: customerA,
+    country_id: countryA,
+    visa_type_id: visaTypeA,
+  }).success, true);
+});
+
+test("application creation publishes only after workflow, status, event, and audit writes succeed", async () => {
+  const originalInfo = console.info;
+  const published = [];
+  console.info = (message, metadata) => {
+    if (message === "platform.event.publish") {
+      published.push({
+      metadata,
+      completedTables: requests
+        .filter((entry) => entry.method === "POST")
+        .map((entry) => entry.table),
+      });
+    }
+  };
+  try {
+    const created = await applicationService.createApplicationRecord({
+      customer_id: customerA,
+      country_id: countryA,
+      visa_type_id: visaTypeA,
+    }, actorA);
+
+    assert.ok(created.quotation?.id);
+    assert.ok(created.invoice?.id);
+    assert.equal(published.length, 1);
+    for (const table of [
+      "quotations",
+      "invoices",
+      "tasks",
+      "application_status_history",
+      "application_events",
+      "audit_logs",
+    ]) {
+      assert.ok(published[0].completedTables.includes(table), `${table} must complete before publish`);
+    }
+    assert.equal(published[0].metadata.eventId !== undefined, true);
+  } finally {
+    console.info = originalInfo;
+  }
+});
+
+test("application creation compensation covers each persisted prerequisite without deleting audit history", async () => {
+  for (const failedTable of [
+    "quotations",
+    "invoices",
+    "tasks",
+    "application_status_history",
+    "application_events",
+    "audit_logs",
+  ]) {
+    Object.assign(tables, makeInitialTables());
+    requests.length = 0;
+    failWrites = new Set([`POST:${failedTable}`]);
+    const originalInfo = console.info;
+    const published = [];
+    console.info = (message, metadata) => {
+      if (message === "platform.event.publish") published.push(metadata);
+    };
+
+    try {
+      await assert.rejects(
+        applicationService.createApplicationRecord({
+          customer_id: customerA,
+          country_id: countryA,
+          visa_type_id: visaTypeA,
+        }, actorA),
+        (error) => error.statusCode === 500,
+      );
+      assert.equal(published.length, 0, `event must not publish after ${failedTable} failure`);
+      assert.equal(tables.applications.length, 3, `application should be removed after ${failedTable} failure`);
+      assert.equal(tables.quotations.length, 0);
+      assert.equal(tables.invoices.length, 2);
+      assert.equal(tables.tasks.length, 0);
+      assert.equal(tables.notifications.length, 0);
+      assert.equal(tables.audit_logs.length, 1);
+      assert.equal(tables.audit_logs[0].action, "previous_audit_event");
+    } finally {
+      console.info = originalInfo;
+    }
+  }
+  failWrites = new Set();
+});
+
+test("incomplete application compensation is returned with the failed cleanup step", async () => {
+  failWrites = new Set(["POST:invoices", "DELETE:applications"]);
+  const originalInfo = console.info;
+  console.info = () => {};
+  try {
+    await assert.rejects(
+      applicationService.createApplicationRecord({
+        customer_id: customerA,
+        country_id: countryA,
+        visa_type_id: visaTypeA,
+      }, actorA),
+      (error) => error.statusCode === 500 &&
+        error.details?.cleanupFailures?.some((failure) => failure.step === "delete_application"),
+    );
+    assert.equal(tables.applications.length, 4);
+    assert.equal(tables.audit_logs.length, 1);
+    assert.equal(tables.audit_logs[0].action, "previous_audit_event");
+  } finally {
+    console.info = originalInfo;
+    failWrites = new Set();
+  }
 });
 
 test("application repository creates with server-scoped organization and an owned customer", async () => {
@@ -449,6 +610,27 @@ test("missing application tenant scope fails closed in the repository", async ()
   }), { statusCode: 403 });
   await assert.rejects(applicationService.getApplications({}, { userId: userA }), { statusCode: 403 });
   assert.equal(requests.length, previousRequests);
+});
+
+test("Super Admin receives the established Leads permission wildcard and deletion remains disabled", async () => {
+  const superAdmin = {
+    userId: userA,
+    organization_id: organizationA,
+    role: "Super Admin",
+    permissions: ["*"],
+  };
+  const result = await leadService.getAllLeads({}, superAdmin);
+  assert.equal(result.items.every((lead) => lead.id !== leadB), true);
+
+  const beforeDelete = requests.length;
+  await assert.rejects(
+    leadService.deleteLeadRecord(leadA, actorA),
+    { statusCode: 403 },
+  );
+  assert.equal(
+    requests.slice(beforeDelete).some((entry) => entry.method === "DELETE"),
+    false,
+  );
 });
 
 test("lead schemas reject numeric IDs and preserve input phone without country assumptions", () => {

@@ -1,10 +1,12 @@
 import jwt from "jsonwebtoken";
 import env from "../../config/env.js";
 import {
+  AuthenticationError,
   ForbiddenError,
   NotFoundError,
 } from "../../core/errors.js";
 import {
+  activatePendingEmployeeProfile,
   findUserProfileById,
   signInWithPassword,
 } from "./auth.repository.js";
@@ -94,7 +96,25 @@ export const login = async (payload) => {
     throw new NotFoundError("User profile not found.");
   }
 
-  const authenticatedProfile = await resolveAuthenticatedProfile(userProfile);
+  let authenticatedProfile = await resolveAuthenticatedProfile(userProfile);
+  if (userProfile.status === "pending") {
+    const confirmedAt =
+      session.user.email_confirmed_at || session.user.confirmed_at;
+    const authenticatedEmail = String(session.user.email || "").toLowerCase();
+    if (
+      !confirmedAt ||
+      authenticatedEmail !== String(userProfile.email || "").toLowerCase()
+    ) {
+      throw new AuthenticationError(
+        "Complete the employee invitation before signing in.",
+      );
+    }
+    const activatedProfile = await activatePendingEmployeeProfile(
+      userProfile.id,
+      authenticatedProfile.organization_id,
+    );
+    authenticatedProfile = await resolveAuthenticatedProfile(activatedProfile);
+  }
   const token = signToken(authenticatedProfile);
 
   return {

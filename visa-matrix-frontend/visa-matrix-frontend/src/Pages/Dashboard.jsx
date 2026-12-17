@@ -1,173 +1,142 @@
 import React from "react";
+import { useEffect, useMemo, useState } from "react";
 import DataTable from "../components/DataTable";
 import PageLayout from "../components/PageLayout";
 import SectionCard from "../components/SectionCard";
 import StatCard from "../components/StatCard";
 import StatusPill from "../components/StatusPill";
 import { useAuth } from "../context/AuthContext";
-import {
-  formatCurrency,
-  getApplications,
-  getChecklistCatalog,
-  getDashboardMetrics,
-  getDocuments,
-  getPayments,
-  getRecentApplications,
-  getRecentPayments,
-  getVisaDocumentChecklists,
-} from "../services/mockApi";
-import { getAutomationAlerts } from "../services/erpService";
+import { loadDashboardSections } from "../services/dashboard.service";
+import { formatCurrency, getPaymentReminderAlerts } from "../services/erpService";
+
+const initialData = { applications: [], payments: [], documents: [] };
 
 export default function Dashboard() {
   const { currentUser } = useAuth();
+  const [data, setData] = useState(initialData);
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [loadedSections, setLoadedSections] = useState({});
+  const [loading, setLoading] = useState(true);
 
-  const applications = getApplications();
-  const payments = getPayments();
-  const documents = getDocuments();
-  const checklistCatalog = getChecklistCatalog();
-  const checklists = getVisaDocumentChecklists();
+  useEffect(() => {
+    let active = true;
+    loadDashboardSections()
+      .then(({ data: loadedData, errors }) => {
+        if (!active) return;
+        setData((current) => ({ ...current, ...loadedData }));
+        setSectionErrors(errors);
+        setLoadedSections({
+          applications: Object.hasOwn(loadedData, "applications"),
+          invoices: Object.hasOwn(loadedData, "invoices"),
+          documents: Object.hasOwn(loadedData, "documents"),
+        });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const metrics = getDashboardMetrics(
-    applications,
-    payments,
-    [],
-    documents
+  const recentApplications = useMemo(
+    () => [...data.applications].sort((a, b) =>
+      String(b.createdAt ?? b.created_at ?? "").localeCompare(
+        String(a.createdAt ?? a.created_at ?? ""),
+      ),
+    ),
+    [data.applications],
   );
-
-  const recentApplications = getRecentApplications(applications);
-  const recentPayments = getRecentPayments(payments);
-
-  const automationAlerts = getAutomationAlerts(
-    applications,
-    documents,
-    payments,
-    checklists
+  const recentPayments = useMemo(
+    () => [...data.payments].sort((a, b) =>
+      String(b.invoiceDate ?? "").localeCompare(String(a.invoiceDate ?? "")),
+    ),
+    [data.payments],
   );
-
-  const openApplications = applications.filter(
-    (application) =>
-      !["Approved", "Rejected"].includes(application.status)
+  const paymentAlerts = useMemo(
+    () => getPaymentReminderAlerts(data.payments),
+    [data.payments],
+  );
+  const openApplications = data.applications.filter(
+    (application) => !["approved", "rejected", "withdrawn", "closed"].includes(
+      String(application.status).toLowerCase(),
+    ),
+  ).length;
+  const pendingInvoices = data.payments.filter(
+    (invoice) => String(invoice.paymentStatus).toLowerCase() !== "paid",
   ).length;
 
   return (
     <PageLayout
       title="Home"
-      description="Modern visa consultancy dashboard"
+      description="Live organization-scoped application, invoice, and document activity."
       eyebrow="SaaS ERP Overview"
     >
-      <SectionCard title="Workspace snapshot" description="The workspace now supports roles, permissions, organizations, notifications, and audit visibility.">
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-          <div>
-            <span className="text-xs uppercase tracking-wider text-primary font-medium">
-              SaaS ERP Overview
-            </span>
+      {loading ? <p role="status">Loading dashboard data...</p> : null}
 
-            <h3 className="text-2xl font-semibold mt-2">
-              The workspace now supports roles, permissions,
-              organizations, notifications, and audit visibility.
-            </h3>
-
-            <p className="text-sm text-gray-500 mt-2">
-              Signed in as {currentUser?.name} from{" "}
-              {currentUser?.organization_name}.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 min-w-[320px]">
-            <article className="rounded-lg border p-4">
-              <span className="text-sm text-gray-500">
-                Checklist Templates
-              </span>
-
-              <strong className="block text-2xl font-semibold mt-1">
-                {checklistCatalog.length}
-              </strong>
-            </article>
-
-            <article className="rounded-lg border p-4">
-              <span className="text-sm text-gray-500">
-                Automation Alerts
-              </span>
-
-              <strong className="block text-2xl font-semibold mt-1">
-                {automationAlerts.length}
-              </strong>
-            </article>
-
-            <article className="rounded-lg border p-4">
-              <span className="text-sm text-gray-500">
-                Pending Finance
-              </span>
-
-              <strong className="block text-2xl font-semibold mt-1">
-                {
-                  payments.filter(
-                    (payment) =>
-                      payment.paymentStatus !== "Paid"
-                  ).length
-                }
-              </strong>
-            </article>
-
-            <article className="rounded-lg border p-4">
-              <span className="text-sm text-gray-500">
-                Visible Modules
-              </span>
-
-              <strong className="block text-2xl font-semibold mt-1">
-                5
-              </strong>
-            </article>
-          </div>
+      <SectionCard
+        title="Workspace snapshot"
+        description="Operational records are loaded from authenticated backend APIs."
+      >
+        <p className="text-sm text-gray-500">
+          Signed in as {currentUser?.name} from {currentUser?.organization_name}.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <article className="rounded-lg border p-4">
+            <span className="text-sm text-gray-500">Pending Invoices</span>
+            {sectionErrors.invoices
+              ? <p className="form-error" role="alert">{sectionErrors.invoices}</p>
+              : loadedSections.invoices
+                ? <strong className="mt-1 block text-2xl font-semibold">{pendingInvoices}</strong>
+                : <p role="status">Loading invoices...</p>}
+          </article>
+          <article className="rounded-lg border p-4">
+            <span className="text-sm text-gray-500">Uploaded Documents</span>
+            {sectionErrors.documents
+              ? <p className="form-error" role="alert">{sectionErrors.documents}</p>
+              : loadedSections.documents
+                ? <strong className="mt-1 block text-2xl font-semibold">{data.documents.length}</strong>
+                : <p role="status">Loading documents...</p>}
+          </article>
+          <article className="rounded-lg border p-4">
+            <span className="text-sm text-gray-500">Payment Reminders</span>
+            {sectionErrors.invoices
+              ? <p className="form-error" role="alert">{sectionErrors.invoices}</p>
+              : loadedSections.invoices
+                ? <strong className="mt-1 block text-2xl font-semibold">{paymentAlerts.length}</strong>
+                : <p role="status">Loading invoices...</p>}
+          </article>
         </div>
       </SectionCard>
 
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
-        <StatCard
-          title="Total Applications"
-          value={metrics.totalApplications}
-          icon="TA"
-          color="#2563EB"
-        />
-
-        <StatCard
-          title="Pending Applications"
-          value={metrics.pendingApplications}
-          icon="PA"
-          color="#F59E0B"
-        />
-
-        <StatCard
-          title="Approved Visas"
-          value={metrics.approvedVisas}
-          icon="AV"
-          color="#22C55E"
-        />
-
-        <StatCard
-          title="Total Revenue"
-          value={formatCurrency(metrics.totalRevenue)}
-          icon="RV"
-          color="#0F172A"
-        />
-
-        <StatCard
-          title="Open Applications"
-          value={openApplications}
-          icon="OA"
-          color="#2563EB"
-        />
-
-        <StatCard
-          title="Documents Pending"
-          value={metrics.documentsPending}
-          icon="DP"
-          color="#F97316"
-        />
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        {loadedSections.applications ? (
+          <>
+            <StatCard title="Total Applications" value={data.applications.length} icon="TA" color="#2563EB" />
+            <StatCard title="Open Applications" value={openApplications} icon="OA" color="#F59E0B" />
+            <StatCard
+              title="Approved Visas"
+              value={data.applications.filter((application) => String(application.status).toLowerCase() === "approved").length}
+              icon="AV"
+              color="#22C55E"
+            />
+          </>
+        ) : sectionErrors.applications ? (
+          <p className="form-error" role="alert">Applications: {sectionErrors.applications}</p>
+        ) : null}
+        {loadedSections.invoices ? (
+          <StatCard title="Invoices" value={data.payments.length} icon="IV" color="#0F172A" />
+        ) : null}
+        {loadedSections.documents ? (
+          <StatCard title="Documents" value={data.documents.length} icon="DC" color="#F97316" />
+        ) : null}
       </section>
 
-      <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <SectionCard title="Recent Applications" description="Latest files moving through counseling and processing.">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <SectionCard title="Recent Applications" description="Latest persisted application records.">
+          {sectionErrors.applications
+            ? <p className="form-error" role="alert">{sectionErrors.applications}</p>
+            : null}
           <DataTable
             caption="Recent applications"
             columns={[
@@ -175,91 +144,61 @@ export default function Dashboard() {
               { key: "customerName", label: "Customer" },
               { key: "destinationCountry", label: "Destination" },
               { key: "visaType", label: "Visa Type" },
-              {
-                key: "status",
-                label: "Status",
-                render: (row) => (
-                  <StatusPill label={row.status} />
-                ),
-              },
+              { key: "status", label: "Status", render: (row) => <StatusPill label={row.status} /> },
             ]}
-            rows={recentApplications}
+            emptyMessage={loading && !loadedSections.applications
+              ? "Loading applications..."
+              : sectionErrors.applications
+                ? "Applications could not be loaded."
+                : "No applications are available."}
+            rows={recentApplications.slice(0, 5)}
           />
         </SectionCard>
 
-        <SectionCard title="Automation Highlights" description="Reminders generated from applications and invoices.">
+        <SectionCard title="Payment Reminders" description="Reminders derived from live invoice due dates.">
+          {sectionErrors.invoices
+            ? <p className="form-error" role="alert">{sectionErrors.invoices}</p>
+            : null}
           <div className="space-y-3">
-            {automationAlerts.map((alert) => (
-              <article
-                key={alert.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-              >
+            {paymentAlerts.map((alert) => (
+              <article key={alert.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <span className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
                   {alert.title}
                 </span>
-
-                <p className="mt-1 text-sm text-slate-600">
-                  {alert.description}
-                </p>
+                <p className="mt-1 text-sm text-slate-600">{alert.description}</p>
               </article>
             ))}
+            {!loading && loadedSections.invoices && !sectionErrors.invoices && paymentAlerts.length === 0 ? (
+              <p className="empty-state">No payment reminders are due.</p>
+            ) : null}
           </div>
         </SectionCard>
       </section>
 
-      <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <SectionCard title="Recent Payments" description="Outstanding and collected invoices.">
-          <DataTable
-            caption="Recent payments"
-            columns={[
-              { key: "invoiceId", label: "Invoice ID" },
-              { key: "customer", label: "Customer" },
-              { key: "application", label: "Application" },
-              {
-                key: "amount",
-                label: "Amount",
-                render: (row) =>
-                  formatCurrency(row.amount),
-              },
-              {
-                key: "paymentStatus",
-                label: "Payment Status",
-                render: (row) => (
-                  <StatusPill
-                    label={row.paymentStatus}
-                  />
-                ),
-              },
-            ]}
-            rowKey="invoiceId"
-            rows={recentPayments}
-          />
-        </SectionCard>
-
-        <SectionCard title="Application Activity" description="Latest application records.">
-          <DataTable
-            caption="Application activity"
-            columns={[
-              { key: "id", label: "Application ID" },
-              { key: "customerName", label: "Customer" },
-              { key: "destinationCountry", label: "Destination" },
-              {
-                key: "status",
-                label: "Status",
-                render: (row) => (
-                  <StatusPill label={row.status} />
-                ),
-              },
-              {
-                key: "assignedAgent",
-                label: "Assigned Agent",
-              },
-            ]}
-            rowKey="id"
-            rows={recentApplications.slice(0, 5)}
-          />
-        </SectionCard>
-      </section>
+      <SectionCard title="Recent Invoices" description="Latest invoice records from the finance API.">
+        {sectionErrors.invoices
+          ? <p className="form-error" role="alert">{sectionErrors.invoices}</p>
+          : null}
+        <DataTable
+          caption="Recent invoices"
+          columns={[
+            { key: "invoiceNo", label: "Invoice ID" },
+            { key: "customer", label: "Customer" },
+            { key: "application", label: "Application" },
+            { key: "amount", label: "Amount", render: (row) => row.currency
+              ? formatCurrency(row.amount, row.currency)
+              : `${Number(row.amount || 0).toLocaleString("en-IN")} (currency not recorded)` },
+            { key: "paymentStatus", label: "Status", render: (row) => <StatusPill label={row.paymentStatus} /> },
+          ]}
+          emptyMessage={loading && !loadedSections.invoices
+            ? "Loading invoices..."
+            : sectionErrors.invoices
+              ? "Invoices could not be loaded."
+              : "No invoices are available."}
+          rowKey="invoiceId"
+          rows={recentPayments.slice(0, 5)}
+        />
+      </SectionCard>
     </PageLayout>
   );
 }

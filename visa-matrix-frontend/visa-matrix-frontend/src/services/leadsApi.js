@@ -4,7 +4,7 @@ const CRM_FIELDS = new Set([
   "phone",
   "interestedCountry",
   "leadSource",
-  "assignedAgent",
+  "assignedAgentId",
   "visaType",
   "status",
 ]);
@@ -72,11 +72,13 @@ const validateLeadPayload = (payload) => {
 };
 
 const validateLeadId = (id) => {
-  const numericId = Number(id);
-  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
-    throw new Error("Lead ID must be a positive integer.");
+  if (
+    typeof id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+  ) {
+    throw new Error("Lead ID must be a UUID.");
   }
-  return numericId;
+  return id;
 };
 
 export const createLeadsApi = (client) => ({
@@ -120,11 +122,7 @@ export const createLeadsApi = (client) => ({
   },
 
   async deleteLead(id) {
-    try {
-      const response = await client.delete(`/leads/${validateLeadId(id)}`);
-      return response?.data?.data ?? response?.data ?? null;
-    } catch (error) {
-      throw toError(error, "Unable to delete lead.");
-    }
+    validateLeadId(id);
+    throw new Error("Lead deletion is disabled pending separate authorization.");
   },
 });

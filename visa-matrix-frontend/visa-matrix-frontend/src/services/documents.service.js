@@ -1,7 +1,4 @@
-import apiClient, { extractResponseData } from "./apiClient";
-
-export const fallbackChecklistCatalog = [];
-export const fallbackVisaDocumentChecklists = [];
+import apiClient, { extractResponseData } from "./apiClient.js";
 
 const normalizeDocument = (document = {}) => ({
   ...document,
@@ -20,7 +17,7 @@ const normalizeDocument = (document = {}) => ({
   uploadedBy:
     document.uploadedBy ??
     document.uploaded_by ??
-    "Operations Team",
+    "",
   uploadDate:
     document.uploadDate ??
     document.upload_date ??
@@ -41,37 +38,32 @@ const normalizeDocument = (document = {}) => ({
     "",
 });
 
-export async function fetchDocuments(options = {}) {
-  try {
-    const applicationId =
-      typeof options === "object"
-        ? options.applicationId
-        : options;
+export async function fetchDocuments(options = {}, client = apiClient) {
+  const applicationId =
+    typeof options === "object"
+      ? options.applicationId
+      : options;
 
-    const response = await apiClient.get("/documents", {
-      params: applicationId
-        ? { applicationId }
-        : {},
-    });
-
-    const payload = extractResponseData(response);
-
-    const documents = Array.isArray(payload)
-      ? payload
-      : payload?.data ?? [];
-
-    return documents.map(normalizeDocument);
-  } catch (error) {
-    console.error("Documents fetch error:", error);
-    return [];
+  const response = await client.get("/documents", {
+    params: applicationId ? { applicationId } : {},
+  });
+  const payload = extractResponseData(response);
+  const documents = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.items)
+      ? payload.items
+      : null;
+  if (!documents) {
+    throw new Error("The Documents API returned an invalid collection response.");
   }
+  return documents.map(normalizeDocument);
 }
 
 export async function uploadDocuments({
   applicationId,
   documentName,
   files = [],
-}) {
+}, client = apiClient) {
   const uploaded = [];
 
   for (const file of files) {
@@ -81,7 +73,7 @@ export async function uploadDocuments({
     formData.append("documentType", documentName);
     formData.append("file", file);
 
-    const response = await apiClient.post(
+    const response = await client.post(
       "/documents/upload",
       formData,
       {
@@ -91,16 +83,18 @@ export async function uploadDocuments({
       }
     );
 
-    uploaded.push(
-      normalizeDocument(extractResponseData(response))
-    );
+    const document = extractResponseData(response);
+    if (!document || typeof document !== "object" || Array.isArray(document)) {
+      throw new Error("The Documents API returned an invalid upload response.");
+    }
+    uploaded.push(normalizeDocument(document));
   }
 
   return uploaded;
 }
 
-export async function updateDocument(id, payload) {
-  const response = await apiClient.put(
+export async function updateDocument(id, payload, client = apiClient) {
+  const response = await client.put(
     `/documents/${id}`,
     payload
   );
@@ -108,8 +102,8 @@ export async function updateDocument(id, payload) {
   return normalizeDocument(extractResponseData(response));
 }
 
-export async function deleteDocument(id) {
-  await apiClient.delete(`/documents/${id}`);
+export async function deleteDocument(id, client = apiClient) {
+  await client.delete(`/documents/${id}`);
 
   return true;
 }

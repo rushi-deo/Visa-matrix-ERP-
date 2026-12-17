@@ -22,7 +22,7 @@ export default function HRDepartmentSetupWorkspace() {
                 <h3>Departments</h3>
                 <p>Department ownership and workforce allocation.</p>
               </div>
-              <button className="secondary-button" type="button">
+              <button className="secondary-button" type="button" disabled>
                 Add Department
               </button>
             </div>
@@ -30,8 +30,7 @@ export default function HRDepartmentSetupWorkspace() {
               caption="Department setup table"
               columns={[
                 { key: "name", label: "Department" },
-                { key: "head", label: "Department Head" },
-                { key: "employees", label: "Employees" },
+                { key: "code", label: "Code" },
                 { key: "status", label: "Status", render: (row) => <StatusPill label={row.status} /> },
               ]}
               rows={data.items}
@@ -50,9 +49,9 @@ export default function HRDepartmentSetupWorkspace() {
                 <div className="kpi-item" key={department.id}>
                   <div className="message-thread">
                     <strong>{department.name}</strong>
-                    <p>{department.head} owns {department.employees} employees.</p>
+                    <p>Code: {department.code || "Not set"}</p>
                   </div>
-                  <span className="tag">Active</span>
+                  <StatusPill label={department.status} />
                 </div>
               ))}
             </div>

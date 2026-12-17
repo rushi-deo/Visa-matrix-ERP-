@@ -3,14 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import StatCard from "../../components/StatCard";
 import { fetchApplications } from "../../services/application.service";
 import { fetchDocuments } from "../../services/documents.service";
-import { fetchPayments } from "../../services/payments.service";
-import {
-  formatCurrency,
-  getApplications,
-  getDashboardMetrics,
-  getDocuments,
-  getPayments,
-} from "../../services/mockApi";
+import { fetchPaymentRecords, sumPaymentsByCurrency } from "../../services/payments.service";
 import { ENABLE_ENHANCEMENTS } from "../config/ui.config";
 
 const enhancedGridStyle = {
@@ -31,21 +24,28 @@ const cardShellStyle = (accent) => ({
 });
 
 const dayInMs = 24 * 60 * 60 * 1000;
+const formatCurrencyTotals = (totals) =>
+  [...totals]
+    .map(([currency, amount]) => currency === "UNKNOWN"
+      ? `${amount.toLocaleString("en-IN")} UNKNOWN`
+      : `${currency} ${amount.toLocaleString("en-IN")}`)
+    .join(" · ") || "No paid payments";
 
 const isWithinLastWeek = (value) => {
   if (!value) {
     return false;
   }
 
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
   const now = new Date();
   return now - date <= 7 * dayInMs && now - date >= 0;
 };
 
 export default function EnhancedStatsCards() {
-  const [applications, setApplications] = useState(getApplications());
-  const [payments, setPayments] = useState(getPayments());
-  const [documents, setDocuments] = useState(getDocuments());
+  const [applications, setApplications] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -53,9 +53,9 @@ export default function EnhancedStatsCards() {
     const loadData = async () => {
       try {
         const [nextApplications, nextPayments, nextDocuments] = await Promise.all([
-          fetchApplications(getApplications()),
-          fetchPayments(getPayments()),
-          fetchDocuments(getDocuments()),
+          fetchApplications(),
+          fetchPaymentRecords(),
+          fetchDocuments(),
         ]);
 
         if (!isMounted) {
@@ -65,11 +65,9 @@ export default function EnhancedStatsCards() {
         setApplications(nextApplications);
         setPayments(nextPayments);
         setDocuments(nextDocuments);
-      } catch {
+      } catch (loadError) {
         if (isMounted) {
-          setApplications(getApplications());
-          setPayments(getPayments());
-          setDocuments(getDocuments());
+          setError(loadError.message ?? "Unable to load dashboard metrics.");
         }
       }
     };
@@ -82,41 +80,49 @@ export default function EnhancedStatsCards() {
   }, []);
 
   const cardData = useMemo(() => {
-    const metrics = getDashboardMetrics(applications, payments, [], documents);
+    const approvedVisas = applications.filter(
+      (application) => String(application.status).toLowerCase() === "approved",
+    ).length;
+    const pendingApplications = applications.filter(
+      (application) => !["approved", "rejected", "withdrawn", "closed"].includes(
+        String(application.status).toLowerCase(),
+      ),
+    ).length;
+    const paidPayments = payments.filter(
+      (payment) => String(payment.payment_status).toLowerCase() === "paid",
+    );
+    const collectedRevenue = sumPaymentsByCurrency(paidPayments);
+    const collectedThisWeek = sumPaymentsByCurrency(
+      paidPayments.filter((payment) =>
+        isWithinLastWeek(payment.paid_at ?? payment.created_at),
+      ),
+    );
 
     return [
       {
         title: "Approved Visas",
-        value: metrics.approvedVisas,
+        value: approvedVisas,
         icon: "AV",
         color: "#16A34A",
-        trend: `+${applications.filter((application) => application.status === "Approved" && isWithinLastWeek(application.submissionDate)).length} this week`,
-        tone: "Approvals are trending positive.",
+        trend: `${applications.filter((application) => String(application.status).toLowerCase() === "approved" && isWithinLastWeek(application.submissionDate)).length} this week`,
+        tone: "Persisted approvals.",
         background: "rgba(240, 253, 244, 0.96)",
       },
       {
         title: "Pending Applications",
-        value: metrics.pendingApplications,
+        value: pendingApplications,
         icon: "PA",
         color: "#F59E0B",
-        trend: `+${applications.filter((application) => application.status !== "Approved" && application.status !== "Rejected" && isWithinLastWeek(application.submissionDate)).length} this week`,
-        tone: "Monitor movement into submission and processing.",
+        trend: `${applications.filter((application) => !["approved", "rejected", "withdrawn", "closed"].includes(String(application.status).toLowerCase()) && isWithinLastWeek(application.submissionDate)).length} this week`,
+        tone: "Applications not yet closed.",
         background: "rgba(255, 251, 235, 0.96)",
       },
       {
         title: "Collected Revenue",
-        value: formatCurrency(
-          payments
-            .filter((payment) => payment.paymentStatus === "Paid")
-            .reduce((sum, payment) => sum + payment.amount, 0),
-        ),
+        value: formatCurrencyTotals(collectedRevenue),
         icon: "RV",
         color: "#2563EB",
-        trend: `+${formatCurrency(
-          payments
-            .filter((payment) => payment.paymentStatus === "Paid" && isWithinLastWeek(payment.paidOn))
-            .reduce((sum, payment) => sum + payment.amount, 0),
-        )} this week`,
+        trend: `${formatCurrencyTotals(collectedThisWeek)} this week`,
         tone: "Cash collection remains visible at a glance.",
         background: "rgba(239, 246, 255, 0.96)",
       },
@@ -149,6 +155,7 @@ export default function EnhancedStatsCards() {
         </div>
       </div>
 
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div style={enhancedGridStyle}>
         {cardData.map((card) => (
           <article key={card.title} style={cardShellStyle(card)}>

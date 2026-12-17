@@ -19,6 +19,7 @@ import {
 import { getApplication } from "../applications/application.service.js";
 import { getCustomer } from "../customers/customer.service.js";
 import { getVisaFeeImport } from "../visaFees/visaFees.repository.js";
+import { listInvoicePayments } from "../payments/payment.repository.js";
 
 const INVOICE_FIELDS = [
   "application_id",
@@ -96,6 +97,11 @@ export const createInvoiceRecord = async (payload, authContext = {}) => {
     throw new RequestValidationError("Organization ownership is assigned by the server.");
   }
   const invoicePayload = pickInvoiceFields(payload);
+  if (["paid", "partially_paid"].includes(String(invoicePayload.status || "").toLowerCase())) {
+    throw new RequestValidationError(
+      "Invoice payment status is managed by recorded payments.",
+    );
+  }
   const organizationId = getTenantOrganizationScope(authContext);
   let application = null;
   let customer = null;
@@ -129,9 +135,26 @@ export const updateInvoiceRecord = async (id, payload, authContext = {}) => {
     throw new RequestValidationError("Organization ownership is assigned by the server.");
   }
   const invoicePayload = pickInvoiceFields(payload);
+  if (
+    ["paid", "partially_paid"].includes(String(invoicePayload.status || "").toLowerCase()) ||
+    Object.hasOwn(invoicePayload, "paid_at")
+  ) {
+    throw new RequestValidationError(
+      "Invoice payment status and paid_at are managed by recorded payments.",
+    );
+  }
   const organizationId = getTenantOrganizationScope(authContext);
   const current = await getInvoiceById(id, organizationId);
   await assertInvoiceParentOwnership(current, authContext);
+  const paymentStateFields = ["subtotal", "tax_amount", "total_amount", "status"];
+  if (paymentStateFields.some((field) => Object.hasOwn(invoicePayload, field))) {
+    const recordedPayments = await listInvoicePayments(id, organizationId);
+    if (recordedPayments.some((payment) => payment.payment_status === "paid")) {
+      throw new RequestValidationError(
+        "Invoice amounts and payment status cannot be edited after confirmed payments.",
+      );
+    }
+  }
   const candidate = {
     ...current,
     ...invoicePayload,
@@ -153,7 +176,7 @@ export const updateInvoiceRecord = async (id, payload, authContext = {}) => {
   return updateInvoice(id, applyTenantToPayload({
     ...invoicePayload,
     organization_id: current.organization_id,
-  }, authContext), organizationId);
+  }, authContext), organizationId, current.updated_at ?? null);
 };
 
 export const deleteInvoiceRecord = async (id, authContext = {}) => {

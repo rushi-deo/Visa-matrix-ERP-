@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createLeadsApi } from "./leadsApi.js";
 
+const leadId = "11111111-1111-4111-8111-111111111111";
+
 const createClient = () => {
   const calls = [];
   return {
@@ -15,7 +17,7 @@ const createClient = () => {
       return {
         data: {
           success: true,
-          data: { id: 15, customer_name: "Synthetic Prospect" },
+          data: { id: leadId, customer_name: "Synthetic Prospect" },
         },
       };
     },
@@ -24,7 +26,7 @@ const createClient = () => {
       return {
         data: {
           success: true,
-          data: { id: 15, customer_name: "Synthetic Prospect", status: "New" },
+          data: { id: leadId, customer_name: "Synthetic Prospect", status: "New" },
         },
       };
     },
@@ -46,24 +48,24 @@ test("Leads service uses backend routes and maps the evidenced prospect DTO", as
     phone: "+10000000000",
     interestedCountry: "Canada",
     leadSource: "Referral",
-    assignedAgent: "Team A",
+    assignedAgentId: "22222222-2222-4222-8222-222222222222",
     visaType: "Visitor",
   });
-  const updated = await leads.updateLead("15", { status: "New" });
-  await leads.getLead(15);
-  await leads.deleteLead(15);
+  const updated = await leads.updateLead(leadId, { status: "New" });
+  await leads.getLead(leadId);
 
-  assert.equal(created.id, 15);
+  assert.equal(created.id, leadId);
   assert.equal(created.leadName, "Synthetic Prospect");
   assert.equal(updated.status, "New");
   assert.deepEqual(client.calls.map(([method, path]) => [method, path]), [
     ["get", "/leads"],
     ["post", "/leads"],
-    ["put", "/leads/15"],
-    ["get", "/leads/15"],
-    ["delete", "/leads/15"],
+    ["put", `/leads/${leadId}`],
+    ["get", `/leads/${leadId}`],
   ]);
   assert.equal("passportNumber" in created, false);
+  await assert.rejects(leads.deleteLead(leadId), /disabled pending separate authorization/);
+  assert.equal(client.calls.length, 4);
 });
 
 test("Leads service rejects unsupported scheduling, conversion, and ownership fields before requests", async () => {
@@ -72,15 +74,15 @@ test("Leads service rejects unsupported scheduling, conversion, and ownership fi
   const supported = { status: "New" };
 
   await assert.rejects(
-    leads.updateLead(15, { consultationDate: "2026-03-23" }),
+    leads.updateLead(leadId, { consultationDate: "2026-03-23" }),
     /Consultation scheduling is unsupported/,
   );
-  await assert.rejects(leads.updateLead(15, { status: "Converted" }), /cannot be marked converted/);
+  await assert.rejects(leads.updateLead(leadId, { status: "Converted" }), /cannot be marked converted/);
   await assert.rejects(
     leads.createLead({ ...supported, organizationId: "tenant-controlled" }),
     /Unsupported Leads field: organizationId/,
   );
-  await assert.rejects(leads.getLead("not-an-integer"), /positive integer/);
+  await assert.rejects(leads.getLead("not-a-uuid"), /must be a UUID/);
   assert.equal(client.calls.length, 0);
 });
 

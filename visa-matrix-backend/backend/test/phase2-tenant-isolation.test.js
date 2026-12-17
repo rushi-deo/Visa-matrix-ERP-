@@ -54,8 +54,14 @@ const tables = {
     { id: "application-a", organization_id: organizationA, application_status: "approved", country_id: "us" },
     { id: "application-b", organization_id: organizationB, application_status: "rejected", country_id: "ca" },
   ],
+  countries: [
+    { id: "us", country_name: "United States" },
+    { id: "ca", country_name: "Canada" },
+  ],
   payments: [
     { id: "payment-a", organization_id: organizationA, application_id: "application-a", amount: 25, currency: "USD", payment_status: "paid" },
+    { id: "payment-a2", organization_id: organizationA, application_id: "application-a", amount: 10, currency: "usd", payment_status: "paid" },
+    { id: "payment-a3", organization_id: organizationA, application_id: "application-a", amount: 7, currency: "EUR", payment_status: "paid" },
     { id: "payment-b", organization_id: organizationB, application_id: "application-b", amount: 500, currency: "USD", payment_status: "failed" },
   ],
   tasks: [
@@ -269,7 +275,12 @@ test("Phase 2 tenant isolation scopes Employees, Reports, Departments and Admin"
     const revenue = await reportService.getRevenueReport(actorA);
     const agents = await reportService.getAgentsReport(actorA);
     assert.equal(applications.total, 1);
-    assert.equal(revenue.totalPayments, 1);
+    assert.deepEqual(applications.byCountryName, { "United States": 1 });
+    assert.equal(revenue.totalPayments, 3);
+    assert.deepEqual(
+      revenue.currencies.map(({ currency, paidAmount }) => [currency, paidAmount]),
+      [["USD", 35], ["EUR", 7]],
+    );
     assert.equal(agents.agents.length, 1);
     assert.equal(agents.agents[0].userId, "agent-a");
     for (const table of ["applications", "payments", "profiles", "tasks"]) {
@@ -335,7 +346,7 @@ test("Phase 2 tenant isolation scopes Employees, Reports, Departments and Admin"
     assert.equal(stats.users, 3);
     assert.equal(stats.customers, 1);
     assert.equal(stats.applications, 1);
-    assert.equal(stats.payments, 1);
+    assert.equal(stats.payments, 3);
     assert.equal(stats.tasks, 1);
     assert.ok(requests.some((entry) => entry.table === "audit_logs" && entry.search.includes(`organization_id=eq.${organizationA}`)));
     for (const table of ["profiles", "customers", "applications", "payments", "tasks"]) {
