@@ -1,0 +1,933 @@
+﻿
+
+========== config\supabaseClient.js ==========
+
+import { createClient } from "@supabase/supabase-js";
+
+// This module is imported by browser bundles. A service-role key would grant
+// unrestricted database access to every visitor, so only public Vite values
+// are valid here.
+const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL?.trim();
+const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY?.trim();
+
+const maskSensitiveValue = (value, visibleStart = 6, visibleEnd = 4) => {
+  if (!value) {
+    return null;
+  }
+
+  if (value.length <= visibleStart + visibleEnd) {
+    return `${value.slice(0, 2)}***`;
+  }
+
+  return `${value.slice(0, visibleStart)}...${value.slice(-visibleEnd)}`;
+};
+
+export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+export const getSupabaseConfigStatus = () => ({
+  status: isSupabaseConfigured ? "configured" : "missing_env",
+  url: maskSensitiveValue(SUPABASE_URL),
+  anonKey: maskSensitiveValue(SUPABASE_ANON_KEY),
+});
+
+if (isSupabaseConfigured) {
+  console.info(
+    "[Supabase] Client configured with a public anon key.",
+    getSupabaseConfigStatus(),
+  );
+} else {
+  console.warn("[Supabase] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY.", getSupabaseConfigStatus());
+}
+
+export const supabase = isSupabaseConfigured
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+
+========== src\supabase.js ==========
+
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY;
+
+let client = null;
+
+if (supabaseUrl && supabaseAnonKey) {
+  client = createClient(supabaseUrl, supabaseAnonKey);
+}
+
+export const supabase = client;
+
+
+========== src\config\supabase.js ==========
+
+import { createClient } from "@supabase/supabase-js";
+
+// Browser code may use only the public anon key.  Authentication itself is
+// handled by the API; this client remains for the existing public data views.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+
+export const supabase =
+  supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey)
+    : null;
+
+export default supabase;
+
+
+========== services\accessControlService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+
+const MODULES = ["settings", "hr", "invoicing", "notifications", "audit_logs"];
+const ACTIONS = ["view", "create", "edit", "delete", "approve"];
+
+export const seededOrganizations = [
+  { id: "ORG-INTERNAL", name: "Visa Matrix Internal", is_external: false },
+  { id: "ORG-AGENCY-1", name: "Nexa Travels", is_external: true },
+];
+
+export const seededUsers = [
+  {
+    id: "USR-ADMIN-1",
+    name: "Aarav Admin",
+    email: "admin@visamatrix.local",
+    role: "admin",
+    organization_id: "ORG-INTERNAL",
+    is_external: false,
+  },
+  {
+    id: "USR-MANAGER-1",
+    name: "Meera Manager",
+    email: "manager@visamatrix.local",
+    role: "manager",
+    organization_id: "ORG-INTERNAL",
+    is_external: false,
+  },
+  {
+    id: "USR-AGENT-1",
+    name: "Rohan Agent",
+    email: "agent@visamatrix.local",
+    role: "agent",
+    organization_id: "ORG-INTERNAL",
+    is_external: false,
+  },
+  {
+    id: "USR-EXT-1",
+    name: "Nexa Travels",
+    email: "agency@visamatrix.local",
+    role: "external_user",
+    organization_id: "ORG-AGENCY-1",
+    is_external: true,
+  },
+];
+
+const fallbackRolePermissions = {
+  admin: {
+    settings: [...ACTIONS],
+    hr: [...ACTIONS],
+    invoicing: [...ACTIONS],
+    notifications: ["view", "create", "edit", "delete"],
+    audit_logs: ["view"],
+  },
+  manager: {
+    settings: ["view"],
+    hr: ["view", "edit", "approve"],
+    invoicing: ["view", "create", "edit", "approve"],
+    notifications: ["view", "create"],
+    audit_logs: ["view"],
+  },
+  agent: {
+    hr: ["view"],
+    invoicing: ["view", "create"],
+    notifications: ["view"],
+  },
+  external_user: {
+    invoicing: ["view"],
+    notifications: ["view"],
+  },
+};
+
+const getOrganizationName = (organizationId) =>
+  seededOrganizations.find((organization) => organization.id === organizationId)?.name ?? "Unknown";
+
+export const getRolePermissionsMap = async () => {
+  try {
+    const { data, error } = await supabase.from("role_permissions").select("*");
+
+    if (error || !data?.length) {
+      return fallbackRolePermissions;
+    }
+
+    return data.reduce((accumulator, record) => {
+      const role = record.role_name || record.role || "agent";
+      const currentRole = accumulator[role] ?? {};
+      const actions = currentRole[record.module] ?? [];
+
+      return {
+        ...accumulator,
+        [role]: {
+          ...currentRole,
+          [record.module]: [...new Set([...actions, record.action])],
+        },
+      };
+    }, {});
+  } catch {
+    return fallbackRolePermissions;
+  }
+};
+
+export const listAccessControlMeta = async () => ({
+  roles: Object.keys(fallbackRolePermissions),
+  modules: MODULES,
+  actions: ACTIONS,
+  organizations: seededOrganizations,
+  rolePermissions: await getRolePermissionsMap(),
+});
+
+export const getUserByEmail = async (email) => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("email", email)
+      .single();
+
+    if (error || !data) {
+      const fallbackUser = seededUsers.find((user) => user.email === email);
+      if (!fallbackUser) {
+        throw new Error("User not found.");
+      }
+      return fallbackUser;
+    }
+
+    return data;
+  } catch {
+    const fallbackUser = seededUsers.find((user) => user.email === email);
+    if (!fallbackUser) {
+      throw new Error("User not found.");
+    }
+    return fallbackUser;
+  }
+};
+
+export const getUserById = async (userId) => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", userId)
+      .single();
+
+    if (error || !data) {
+      const fallbackUser = seededUsers.find((user) => user.id === userId);
+      if (!fallbackUser) {
+        throw new Error("User not found.");
+      }
+      return fallbackUser;
+    }
+
+    return data;
+  } catch {
+    const fallbackUser = seededUsers.find((user) => user.id === userId);
+    if (!fallbackUser) {
+      throw new Error("User not found.");
+    }
+    return fallbackUser;
+  }
+};
+
+export const buildUserContext = async (userRecord) => {
+  const rolePermissions = await getRolePermissionsMap();
+
+  return {
+    ...userRecord,
+    organization_name: userRecord.organization_name ?? getOrganizationName(userRecord.organization_id),
+    permissions: rolePermissions[userRecord.role] ?? {},
+  };
+};
+
+export const hasRoleAccess = (user, allowedRoles = []) =>
+  allowedRoles.length === 0 || allowedRoles.includes(user.role);
+
+export const hasPermission = (user, rolePermissions, moduleName, action) => {
+  if (user.role === "admin") {
+    return true;
+  }
+
+  const allowedActions = rolePermissions[user.role]?.[moduleName] ?? [];
+  return allowedActions.includes(action);
+};
+
+export const canAccessOrganization = (user, organizationId) =>
+  user.role === "admin" || !organizationId || user.organization_id === organizationId;
+
+export const updateRolePermission = async ({ role, module, actions }) => {
+  fallbackRolePermissions[role] = {
+    ...(fallbackRolePermissions[role] ?? {}),
+    [module]: actions,
+  };
+
+  try {
+    await supabase.from("role_permissions").delete().eq("role_name", role).eq("module", module);
+
+    if (actions.length > 0) {
+      await supabase.from("role_permissions").insert(
+        actions.map((action) => ({
+          role_name: role,
+          module,
+          action,
+        })),
+      );
+    }
+  } catch {
+    // Fallback permissions remain available in memory.
+  }
+
+  return fallbackRolePermissions;
+};
+
+export const listUsers = async () => {
+  try {
+    const { data, error } = await supabase.from("users").select("*").order("name");
+
+    if (error || !data?.length) {
+      return seededUsers.map((user) => ({
+        ...user,
+        organization_name: getOrganizationName(user.organization_id),
+      }));
+    }
+
+    return data.map((user) => ({
+      ...user,
+      organization_name: getOrganizationName(user.organization_id),
+    }));
+  } catch {
+    return seededUsers.map((user) => ({
+      ...user,
+      organization_name: getOrganizationName(user.organization_id),
+    }));
+  }
+};
+
+export const updateUserRoleAssignment = async ({ userId, role, organization_id }) => {
+  const fallbackUserIndex = seededUsers.findIndex((user) => user.id === userId);
+  if (fallbackUserIndex >= 0) {
+    seededUsers[fallbackUserIndex] = {
+      ...seededUsers[fallbackUserIndex],
+      role,
+      organization_id,
+    };
+  }
+
+  try {
+    await supabase
+      .from("users")
+      .update({
+        role,
+        organization_id,
+      })
+      .eq("id", userId);
+  } catch {
+    // In-memory fallback stays in sync even when the database is unavailable.
+  }
+
+  return listUsers();
+};
+
+
+========== services\applicationsService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+import { applications as mockApplications } from "../src/data/applications.js";
+
+const fallbackApplications = mockApplications.map((application, index) => ({
+  ...application,
+  organization_id: index % 2 === 0 ? "ORG-INTERNAL" : "ORG-AGENCY-1",
+}));
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const getApplications = async (user) => {
+  try {
+    let query = supabase
+      .from("applications")
+      .select("*")
+      .order("created_at", { ascending: false, nullsFirst: false })
+      .order("submission_date", { ascending: false, nullsFirst: false });
+
+    if (user?.role !== "admin" && user?.organization_id) {
+      query = query.eq("organization_id", user.organization_id);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      throw error;
+    }
+
+    return data ?? [];
+  } catch (error) {
+    console.error("Error in getApplications service:", error);
+    console.warn("Using mock data as fallback");
+    return fallbackApplications.filter(
+      (application) =>
+        !user || user.role === "admin" || application.organization_id === user.organization_id,
+    );
+  }
+};
+
+export const createApplication = async (applicationData, user) => {
+  try {
+    const newApplication = {
+      ...applicationData,
+      submission_date:
+        applicationData.submission_date ||
+        applicationData.submissionDate ||
+        new Date().toISOString().split("T")[0],
+      status: applicationData.status || "Submitted",
+      stage: applicationData.stage || "Document Collection",
+      organization_id: applicationData.organization_id || user?.organization_id,
+    };
+
+    if (user?.id && UUID_PATTERN.test(String(user.id))) {
+      newApplication.created_by = user.id;
+    }
+
+    console.log("applicationsService insert payload:", newApplication);
+
+    const { data, error } = await supabase
+      .from("applications")
+      .insert([newApplication])
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in createApplication service:", error.message, error.details, error.hint);
+    throw error;
+  }
+};
+
+export const getApplicationById = async (applicationId, user) => {
+  try {
+    let query = supabase.from("applications").select("*").eq("id", applicationId);
+
+    if (user?.role !== "admin" && user?.organization_id) {
+      query = query.eq("organization_id", user.organization_id);
+    }
+
+    const { data, error } = await query.single();
+
+    if (error) {
+      const application = fallbackApplications.find((app) => app.id === applicationId);
+      if (!application) {
+        throw new Error(`Application "${applicationId}" not found`);
+      }
+      return application;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in getApplicationById service:", error);
+    throw error;
+  }
+};
+
+export const updateApplication = async (applicationId, applicationData, user) => {
+  try {
+    const existingApplication = await getApplicationById(applicationId, user);
+
+    const updatedPayload = {
+      ...existingApplication,
+      ...applicationData,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from("applications")
+      .update(updatedPayload)
+      .eq("id", applicationId)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Error in updateApplication service:", error);
+    return {
+      ...(await getApplicationById(applicationId, user)),
+      ...applicationData,
+      updated_at: new Date().toISOString(),
+    };
+  }
+};
+
+
+========== services\customersService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+
+const CUSTOMER_COLUMNS = [
+  "full_name",
+  "email",
+  "phone",
+  "passport_number",
+  "nationality",
+];
+
+const buildCustomerInsertPayload = (customerData = {}) => {
+  const payload = {};
+
+  for (const column of CUSTOMER_COLUMNS) {
+    if (customerData[column] !== undefined) {
+      payload[column] = customerData[column];
+    }
+  }
+
+  return payload;
+};
+
+export const getCustomers = async (_user) => {
+  const { data, error } = await supabase.from("customers").select("*").order("created_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return data ?? [];
+};
+
+export const getCustomerById = async (customerId, _user) => {
+  const { data, error } = await supabase.from("customers").select("*").eq("id", customerId).single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+};
+
+export const createCustomer = async (customerData, _user) => {
+  const insertPayload = buildCustomerInsertPayload(customerData);
+  console.log("customersService insert payload:", insertPayload);
+
+  const { data, error } = await supabase
+    .from("customers")
+    .insert([insertPayload])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error in createCustomer service:", error.message, error.details, error.hint);
+    throw error;
+  }
+
+  return data;
+};
+
+
+========== services\invoicesService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+import { payments as mockInvoices } from "../src/data/payments.js";
+
+const fallbackInvoices = mockInvoices.map((invoice, index) => ({
+  ...invoice,
+  id: invoice.invoiceId,
+  organization_id: index % 2 === 0 ? "ORG-INTERNAL" : "ORG-AGENCY-1",
+}));
+
+export const getInvoices = async (user) => {
+  try {
+    let query = supabase.from("invoices").select("*").order("invoice_date", { ascending: false });
+
+    if (user.role !== "admin") {
+      query = query.eq("organization_id", user.organization_id);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch {
+    return fallbackInvoices.filter(
+      (invoice) => user.role === "admin" || invoice.organization_id === user.organization_id,
+    );
+  }
+};
+
+export const updateInvoiceStatus = async ({ invoiceId, status, user }) => {
+  const invoice = fallbackInvoices.find((item) => item.invoiceId === invoiceId);
+  if (invoice) {
+    invoice.paymentStatus = status;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("invoices")
+      .update({ payment_status: status })
+      .eq("id", invoiceId)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch {
+    return {
+      ...(invoice ?? {}),
+      paymentStatus: status,
+      updated_by: user.id,
+    };
+  }
+};
+
+
+========== services\notificationService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+
+const fallbackNotifications = [];
+
+export const createNotification = async ({
+  user_id = null,
+  organization_id,
+  title,
+  message,
+  module,
+  entity_id = null,
+}) => {
+  const notification = {
+    id: `NTF-${Date.now()}`,
+    user_id,
+    organization_id,
+    title,
+    message,
+    module,
+    entity_id,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  };
+
+  fallbackNotifications.unshift(notification);
+
+  try {
+    await supabase.from("notifications").insert(notification);
+  } catch {
+    // Local fallback keeps notifications visible during development.
+  }
+
+  return notification;
+};
+
+export const getNotifications = async (user) => {
+  try {
+    let query = supabase
+      .from("notifications")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (user.role !== "admin") {
+      query = query.eq("organization_id", user.organization_id);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch {
+    return fallbackNotifications.filter(
+      (notification) =>
+        user.role === "admin" || notification.organization_id === user.organization_id,
+    );
+  }
+};
+
+
+========== services\auditLogService.js ==========
+
+import { supabase } from "../config/supabaseClient.js";
+
+const fallbackAuditLogs = [];
+
+export const createAuditLog = async ({
+  user_id,
+  organization_id,
+  action,
+  module,
+  entity_id = null,
+  metadata = {},
+}) => {
+  const entry = {
+    id: `AUD-${Date.now()}`,
+    user_id,
+    organization_id,
+    action,
+    module,
+    entity_id,
+    metadata,
+    timestamp: new Date().toISOString(),
+  };
+
+  fallbackAuditLogs.unshift(entry);
+
+  try {
+    await supabase.from("audit_logs").insert({
+      user_id,
+      organization_id,
+      action,
+      module,
+      entity_id,
+      metadata,
+    });
+  } catch {
+    // Fallback storage remains available for local development.
+  }
+
+  return entry;
+};
+
+export const getAuditLogs = async ({ user, filters = {} }) => {
+  try {
+    let query = supabase.from("audit_logs").select("*").order("timestamp", { ascending: false });
+
+    if (user.role !== "admin") {
+      query = query.eq("organization_id", user.organization_id);
+    }
+
+    if (filters.user_id) {
+      query = query.eq("user_id", filters.user_id);
+    }
+
+    if (filters.module) {
+      query = query.eq("module", filters.module);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  } catch {
+    return fallbackAuditLogs.filter((entry) => {
+      if (user.role !== "admin" && entry.organization_id !== user.organization_id) {
+        return false;
+      }
+
+      if (filters.user_id && entry.user_id !== filters.user_id) {
+        return false;
+      }
+
+      if (filters.module && entry.module !== filters.module) {
+        return false;
+      }
+
+      return true;
+    });
+  }
+};
+
+
+========== src\services\formService.js ==========
+
+import { supabase } from "../supabase";
+
+export async function getFormSchema(country, visaType) {
+  if (!supabase) {
+    console.error("Supabase client is not configured.");
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("form_configs")
+    .select("form_schema")
+    .eq("country_id", country)
+    .eq("visa_type_id", visaType)
+    .eq("status", "published")
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching form schema:", error);
+    return null;
+  }
+
+  return data?.form_schema ?? null;
+}
+
+
+========== src\services\hr\shared\repository\hrRepositoryUtils.js ==========
+
+import { randomUUID } from "node:crypto";
+import { supabase } from "../../../../../config/supabaseClient.js";
+import { cloneRecord } from "./queryUtils.js";
+
+export const generateId = (prefix) => `${prefix}-${randomUUID()}`;
+
+const safeQuery = async (runner) => {
+  if (!supabase) {
+    return null;
+  }
+
+  try {
+    return await runner();
+  } catch {
+    return null;
+  }
+};
+
+export const selectRecords = async (tableName, filters = {}) => {
+  const result = await safeQuery(async () => {
+    let query = supabase.from(tableName).select("*");
+
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        query = query.eq(key, value);
+      }
+    });
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    return data;
+  });
+
+  return result ? cloneRecord(result) : null;
+};
+
+export const selectSingleRecord = async (tableName, filters = {}) => {
+  const data = await selectRecords(tableName, filters);
+  return data?.[0] ?? null;
+};
+
+export const insertRecord = async (tableName, payload) =>
+  safeQuery(async () => {
+    const { data, error } = await supabase.from(tableName).insert(payload).select().single();
+    if (error) {
+      throw error;
+    }
+
+    return cloneRecord(data);
+  });
+
+export const updateRecord = async (tableName, identifierField, identifierValue, payload) =>
+  safeQuery(async () => {
+    const { data, error } = await supabase
+      .from(tableName)
+      .update(payload)
+      .eq(identifierField, identifierValue)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return cloneRecord(data);
+  });
+
+
+
+========== modules\hr\services\documentService.js ==========
+
+import path from "path";
+import { supabase } from "../../../config/supabaseClient.js";
+import { createDocument, listDocumentsByEmployee } from "../models/documentModel.js";
+import { getEmployeeById } from "../models/employeeModel.js";
+import { assertOrThrow } from "./hrErrorService.js";
+import { resolveEmployeeForUser } from "./employeeService.js";
+
+const buildStoragePath = (employeeId, fileName) =>
+  `${employeeId}/${Date.now()}-${fileName.replace(/\s+/g, "-")}`;
+
+const resolveDocumentEmployeeId = async (requestedEmployeeId, user) => {
+  if (user.role === "employee") {
+    const employee = await resolveEmployeeForUser(user);
+    assertOrThrow(
+      !requestedEmployeeId || requestedEmployeeId === employee.id,
+      403,
+      "Employees can only manage their own documents.",
+    );
+    return employee.id;
+  }
+
+  const employee = await getEmployeeById(requestedEmployeeId, user);
+  assertOrThrow(employee, 404, "Employee not found.");
+  return employee.id;
+};
+
+const uploadToStorage = async ({ bucket, storagePath, mimeType, contentBase64, fileUrl }) => {
+  if (!contentBase64) {
+    return fileUrl;
+  }
+
+  try {
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(storagePath, Buffer.from(contentBase64, "base64"), {
+        contentType: mimeType || "application/octet-stream",
+        upsert: false,
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    const { data } = supabase.storage.from(bucket).getPublicUrl(storagePath);
+    return data.publicUrl;
+  } catch {
+    return `memory://${bucket}/${storagePath}`;
+  }
+};
+
+export const uploadEmployeeDocument = async (payload, user) => {
+  const employeeId = await resolveDocumentEmployeeId(payload.employee_id, user);
+  const bucket = payload.bucket || "hr-documents";
+  const fileName = payload.file_name || path.basename(payload.file_url || "document.bin");
+  const storagePath = buildStoragePath(employeeId, fileName);
+  const fileUrl = await uploadToStorage({
+    bucket,
+    storagePath,
+    mimeType: payload.mime_type,
+    contentBase64: payload.content_base64,
+    fileUrl: payload.file_url,
+  });
+
+  return createDocument(
+    {
+      employee_id: employeeId,
+      type: payload.type,
+      file_url: fileUrl,
+      file_name: fileName,
+      bucket_name: bucket,
+      storage_path: storagePath,
+    },
+    user,
+  );
+};
+
+export const getEmployeeDocuments = async (employeeId, user) => {
+  const scopedEmployeeId = await resolveDocumentEmployeeId(employeeId, user);
+  return listDocumentsByEmployee(scopedEmployeeId, user);
+};

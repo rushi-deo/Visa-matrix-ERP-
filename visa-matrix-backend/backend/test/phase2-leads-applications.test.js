@@ -255,19 +255,21 @@ let applicationService;
 let legacyApplicationService;
 let applicationRoutes;
 let applicationRepo;
+let leadRepository;
 let assertLeadStatusTransition;
 let schemas;
 
 before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   process.env.SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
-  [leadService, applicationService, legacyApplicationService, applicationRoutes, applicationRepo, schemas] = await Promise.all([
+  [leadService, applicationService, legacyApplicationService, applicationRoutes, applicationRepo, schemas, leadRepository] = await Promise.all([
     import("../src/modules/leads/lead.service.js"),
     import("../src/modules/applications/application.service.js"),
     import("../src/services/applicationService.js"),
     import("../src/modules/applications/application.routes.js"),
     import("../src/modules/applications/application.repository.js"),
     import("../src/modules/leads/lead.validation.js"),
+    import("../src/modules/leads/lead.repository.js"),
   ]);
   ({ assertLeadStatusTransition } = leadService);
 });
@@ -290,42 +292,81 @@ const actorA = {
   organization_id: organizationA,
   permissions: ["leads:view", "crm:create", "crm:edit"],
 };
-const actorOtherA = {
-  userId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-  organization_id: organizationA,
-  permissions: ["crm:edit"],
-};
-
-test("lead duplicates are warned by normalized email or phone within the organization and original phone is retained", async () => {
-  const result = await leadService.createLeadRecord({
-    leadName: "New Duplicate",
-    email: " EXISTING@example.test ",
-    phone: "555-0111",
+test("lead service operations remain fail-closed while staging schema readiness is unverified", async () => {
+  const validLead = {
+    leadName: "Synthetic Prospect",
+    email: "prospect@example.test",
+    phone: "+10000000000",
     interestedCountry: "Canada",
     leadSource: "Referral",
     visaType: "Visitor",
-    assignedAgentId: staffA,
-  }, actorA);
+  };
+  const operations = [
+    () => leadService.getAllLeads({}, actorA),
+    () => leadService.getLead(leadA, actorA),
+    () => leadService.createLeadRecord(validLead, actorA),
+    () => leadService.updateLeadRecord(leadA, { email: "updated@example.test" }, actorA),
+    () => leadService.deleteLeadRecord(leadA, actorA),
+    () => leadService.convertLeadRecord(leadToConvert, actorA),
+  ];
 
-  assert.equal(result.duplicateWarning, true);
-  assert.deepEqual(result.potentialDuplicateIds, [leadA]);
-  const inserted = tables.leads.find((row) => row.id === result.id);
-  assert.equal(inserted.organization_id, organizationA);
-  assert.equal(inserted.phone, "555-0111");
-  assert.equal(result.assignedAgent, "Agent A");
-  assert.equal(result.assignedAgentId, staffA);
-  assert.equal(tables.customers.length, 2, "a duplicate warning does not merge or convert prospects");
+  for (const operation of operations) {
+    await assert.rejects(operation, { statusCode: 503 });
+  }
+  assert.equal(requests.length, 0, "blocked service operations must not contact the database");
+});
 
-  const phoneDuplicate = await leadService.createLeadRecord({
-    leadName: "Phone Duplicate",
-    email: "different@example.test",
-    phone: "415-555-0123",
+test("failed lead authorization never reaches the repository", async () => {
+  const validLead = {
+    leadName: "Synthetic Prospect",
+    email: "prospect@example.test",
+    phone: "+10000000000",
     interestedCountry: "Canada",
     leadSource: "Referral",
     visaType: "Visitor",
-  }, actorA);
-  assert.equal(phoneDuplicate.duplicateWarning, true);
-  assert.deepEqual(phoneDuplicate.potentialDuplicateIds, [leadA]);
+  };
+  await assert.rejects(
+    leadService.getAllLeads({}, { ...actorA, permissions: ["crm:create"] }),
+    { statusCode: 403 },
+  );
+  await assert.rejects(
+    leadService.createLeadRecord(validLead, { ...actorA, permissions: ["crm:edit"] }),
+    { statusCode: 403 },
+  );
+  await assert.rejects(
+    leadService.updateLeadRecord(leadA, { email: "updated@example.test" }, {
+      ...actorA,
+      permissions: ["crm:create"],
+    }),
+    { statusCode: 403 },
+  );
+  assert.equal(requests.length, 0);
+});
+
+test("lead repository blocks direct reads and writes before any database request", async () => {
+  const operations = [
+    () => leadRepository.listLeads({}, organizationA),
+    () => leadRepository.getLeadById(leadA, organizationA),
+    () => leadRepository.getLeadAssignment(staffA, organizationA),
+    () => leadRepository.findLeadDuplicates({}, organizationA),
+    () => leadRepository.createLead({ full_name: "Synthetic Prospect" }, organizationA),
+    () => leadRepository.updateLead(leadA, { full_name: "Updated" }, organizationA),
+    () => leadRepository.deleteLead(leadA, organizationA),
+    () => leadRepository.convertLeadToCustomer(leadToConvert, organizationA, userA),
+  ];
+
+  for (const operation of operations) {
+    await assert.rejects(operation, { statusCode: 503 });
+  }
+  assert.equal(requests.length, 0, "repository methods must fail before contacting the database");
+});
+
+test("cross-organization lead access stays fail-closed and does not expose a lookup result", async () => {
+  await assert.rejects(
+    leadService.getLead(leadB, actorA),
+    { statusCode: 503 },
+  );
+  assert.equal(requests.length, 0);
 });
 
 test("lead status workflow allows only the next step or Lost and keeps terminal statuses closed", () => {
@@ -338,43 +379,6 @@ test("lead status workflow allows only the next step or Lost and keeps terminal 
   assert.throws(() => assertLeadStatusTransition("New", "Proposal Sent"), { statusCode: 400 });
   assert.throws(() => assertLeadStatusTransition("Lost", "New"), { statusCode: 400 });
   assert.throws(() => assertLeadStatusTransition("Follow-up", "Converted"), { statusCode: 400 });
-});
-
-test("editing a legacy lead field does not rewrite its historical status", async () => {
-  const historicalId = "eeeeeeee-0000-4000-8000-000000000001";
-  tables.leads.push({
-    id: historicalId,
-    organization_id: organizationA,
-    full_name: "Historic Lead",
-    email: "historic@example.test",
-    phone: "555-0100",
-    status: "Contacted",
-  });
-
-  const updated = await leadService.updateLeadRecord(historicalId, {
-    email: "updated@example.test",
-  }, actorA);
-  const patchRequest = requests.find((entry) => entry.method === "PATCH" && entry.table === "leads");
-  assert.equal(updated.status, "Contacted");
-  assert.equal("status" in patchRequest.body, false);
-});
-
-test("lead conversion records actor, timestamp, customer, and one history entry and is idempotent", async () => {
-  const first = await leadService.convertLeadRecord(leadToConvert, actorA);
-  const second = await leadService.convertLeadRecord(leadToConvert, actorOtherA);
-
-  assert.equal(first.lead.status, "Converted");
-  assert.equal(first.customerId, second.customerId);
-  assert.equal(first.convertedBy, userA);
-  assert.ok(first.convertedAt);
-  assert.equal(second.idempotent, true);
-  assert.equal(second.convertedBy, userA);
-  assert.equal(conversionHistory.length, 1);
-  assert.deepEqual(conversionHistory[0], {
-    lead_id: leadToConvert,
-    customer_id: first.customerId,
-    actor_id: userA,
-  });
 });
 
 test("application list reads and all related ownership lookups stay inside the actor organization", async () => {

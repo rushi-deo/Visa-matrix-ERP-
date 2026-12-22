@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import request from "supertest";
 import nexusRoutes from "../src/modules/integrations/nexus.routes.js";
+import { leadListIntegrationController } from "../src/modules/integrations/nexus.controller.js";
 
 const app = express();
 app.use(express.json());
@@ -49,4 +50,19 @@ test("every NEXUS route applies service auth, user auth, and action authorizatio
       assert.match(middleware[2].toString(), /hasPermissionAccess/, `${layer.route.path} must enforce a permission`);
     }
   }
+});
+
+test("NEXUS lead reads fail closed while Leads schema readiness is unverified", async () => {
+  const errors = [];
+  await leadListIntegrationController({
+    body: {},
+    user: {
+      userId: "user-a",
+      organization_id: "org-a",
+      permissions: ["leads:view"],
+    },
+  }, {}, (error) => errors.push(error));
+
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].statusCode, 503);
 });

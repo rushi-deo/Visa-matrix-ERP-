@@ -1,0 +1,95 @@
+﻿C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\tmp-application-dialog-smoke.spec.ts:3: const tokenPayload = Buffer.from(
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\config\supabaseClient.js:39: ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\attendanceModel.js:23: .from("attendance")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\attendanceModel.js:44: .from("attendance")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\attendanceModel.js:96: .from("attendance")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\attendanceModel.js:122: let query = getSupabaseClient().from("attendance").update(updatePayload).eq("id", attendanceId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\communicationModel.js:23: .from("announcements")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\communicationModel.js:42: .from("announcements")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\communicationModel.js:79: .from("notifications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\communicationModel.js:100: .from("notifications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\documentModel.js:24: .from("documents")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\documentModel.js:43: .from("documents")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:18: let query = getSupabaseClient().from("departments").select("*").order("name");
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:40: let query = getSupabaseClient().from("departments").select("*").eq("id", departmentId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:63: .from("employees")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:111: .from("employees")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:133: .from("employees")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:154: let query = getSupabaseClient().from("employees").select("*").eq("email", email);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:183: .from("employees")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:203: let query = getSupabaseClient().from("employees").update(updatePayload).eq("id", employeeId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\employeeModel.js:230: let query = getSupabaseClient().from("employees").delete().eq("id", employeeId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:22: .from("polls")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:40: let query = getSupabaseClient().from("polls").select("*").eq("id", pollId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:65: .from("poll_responses")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:74: .from("poll_responses")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:88: .from("poll_responses")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:130: .from("feedback")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\engagementModel.js:159: .from("kudos")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\leaveModel.js:23: .from("leaves")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\leaveModel.js:43: let query = getSupabaseClient().from("leaves").select("*").order("created_at", { ascending: false });
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\leaveModel.js:90: let query = getSupabaseClient().from("leaves").select("*").eq("id", leaveId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\leaveModel.js:110: let query = getSupabaseClient().from("leaves").update(updatePayload).eq("id", leaveId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\workflowModel.js:36: .from("workflows")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\workflowModel.js:46: .from("workflow_steps")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\workflowModel.js:71: let workflowQuery = getSupabaseClient().from("workflows").select("*").order("created_at", {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\models\workflowModel.js:76: let stepQuery = getSupabaseClient().from("workflow_steps").select("*").order("step_order", {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\services\documentService.js:34: .from(bucket)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\services\documentService.js:35: .upload(storagePath, Buffer.from(contentBase64, "base64"), {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\modules\hr\services\documentService.js:44: const { data } = supabase.storage.from(bucket).getPublicUrl(storagePath);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\routes\invoicesRoutes.js:60: .from("invoices")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:77: const { data, error } = await supabase.from("role_permissions").select("*");
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:112: .from("users")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:138: .from("users")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:193: await supabase.from("role_permissions").delete().eq("role_name", role).eq("module", module);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:196: await supabase.from("role_permissions").insert(
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:213: const { data, error } = await supabase.from("users").select("*").order("name");
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\accessControlService.js:246: .from("users")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\applicationsService.js:15: .from("applications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\applicationsService.js:61: .from("applications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\applicationsService.js:79: let query = supabase.from("applications").select("*").eq("id", applicationId);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\applicationsService.js:113: .from("applications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\auditLogService.js:27: await supabase.from("audit_logs").insert({
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\auditLogService.js:44: let query = supabase.from("audit_logs").select("*").order("timestamp", { ascending: false });
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\authService.js:6: Buffer.from(value)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\authService.js:15: return Buffer.from(`${normalized}${padding}`, "base64").toString("utf8");
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\countriesService.js:46: .from("countries")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\countriesService.js:73: .from("countries")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\customersService.js:24: const { data, error } = await supabase.from("customers").select("*").order("created_at", { ascending: false });
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\customersService.js:34: const { data, error } = await supabase.from("customers").select("*").eq("id", customerId).single();
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\customersService.js:48: .from("customers")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\invoicesService.js:12: let query = supabase.from("invoices").select("*").order("invoice_date", { ascending: false });
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\invoicesService.js:39: .from("invoices")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\notificationService.js:28: await supabase.from("notifications").insert(notification);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\notificationService.js:39: .from("notifications")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\visaQuestionService.js:23: .from("visa_types")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\services\visaTypesService.js:41: .from("visa_types")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\supabase.js:9: client = createClient(supabaseUrl, supabaseAnonKey);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\api\applications.js:7: const response = await axios.get(`${BASE_URL}/applications`);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\api\applications.js:13: const response = await axios.post(`${BASE_URL}/applications`, payload);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\components\DataTable.jsx:144: ? Array.from({ length: defaultSkeletonRows }).map((_, index) => (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\components\FileUpload.jsx:18: const files = Array.from(event.target.files ?? []);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\components\InvoicePreview.jsx:123: const byteNumbers = Array.from(byteCharacters, (character) => character.charCodeAt(0));
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\components\InvoiceTemplate.tsx:15: const tableRows: InvoiceItem[] = Array.from({ length: 7 }, (_, index) => ({
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\config\supabase.js:10: ? createClient(supabaseUrl, supabaseAnonKey)
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\server.ts:70: async fetch(request: Request, env: unknown, ctx: unknown) {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\server.ts:73: const response = await handler.fetch(request, env, ctx);
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\components\profiles\ProfileDetailPage.tsx:131: {Array.from({ length: 4 }).map((_, index) => (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\lib\mock-data.ts:39: export const employees: Employee[] = Array.from({length: 32}).map((_,i) => {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\lib\mock-data.ts:65: export const applications: Application[] = Array.from({length: 48}).map((_,i) => {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\lib\mock-data.ts:90: export const leads: Lead[] = Array.from({length: 36}).map((_,i) => {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\lib\mock-data.ts:110: export const invoices: Invoice[] = Array.from({length: 24}).map((_,i) => {
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\routes\otp.tsx:19: {Array.from({length: 6}).map((_,i) => <InputOTPSlot key={i} index={i} />)}
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\routes\_app.email.tsx:23: <div className="divide-y">{Array.from({length: 8}).map((_, i) => (
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\routes\_app.finance.expenses.tsx:6: const data = Array.from({length: 14}).map((_, i) => ({ id: "x"+i, ref: "EXP-"+(100+i), category: cats[i%cats.length], date: "2025-11-"+((i%27)+1).toString().padStart(2,"0"), amount: 200+i*47, status: i%3===0 ? "Pending" : "Approved" }));
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\routes\_app.settings.audit.tsx:5: const data = Array.from({length: 16}).map((_, i) => ({ id: "log"+i, ts: "2025-11-"+((i%27)+1).toString().padStart(2,"0")+" 09:"+((i%59)).toString().padStart(2,"0"), user: ["admin","priya.s","rohan.v","finance.bot"][i%4], action: ["Approved VM-202"+i,"Updated employee record","Created invoice INV-84"+i,"Changed permission"][i%4], ip: "192.168.1."+(20+i) }));
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\loveable\routes\_app.tasks.approvals.tsx:7: const data = Array.from({length: 10}).map((_, i) => ({ id: "ap"+i, ref: "APR-"+(2000+i), type: ["Leave","Refund","Expense","Discount"][i%4], requester: ["Priya Sharma","Rohan Verma","Meera Kumar","Arjun Mehta"][i%4], date: "2025-11-"+((i%27)+1).toString().padStart(2,"0") }));
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\countries.service.js:42: .from("countries")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\countryService.js:67: .from("countries")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\formService.js:10: .from("form_configs")
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\leadsApi.test.js:39: const client = createClient();
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\leadsApi.test.js:70: const client = createClient();
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\leadsApi.test.js:88: const client = createClient();
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\hr\shared\repository\hrRepositoryUtils.js:21: let query = supabase.from(tableName).select("*");
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\hr\shared\repository\hrRepositoryUtils.js:47: const { data, error } = await supabase.from(tableName).insert(payload).select().single();
+C:\Users\Admin\Visa Matrix ERP\visa-matrix-frontend\visa-matrix-frontend\src\services\hr\shared\repository\hrRepositoryUtils.js:58: .from(tableName)

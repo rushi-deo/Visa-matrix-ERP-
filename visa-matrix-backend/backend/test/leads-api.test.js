@@ -9,7 +9,8 @@ import {
   nexusLeadGetBodySchema,
 } from "../src/modules/leads/lead.validation.js";
 import {
-  authorizeLeadPermission,
+  authorizeLeadsCreate,
+  authorizeLeadsEdit,
   authorizeLeadsView,
 } from "../src/modules/leads/lead.authorization.js";
 
@@ -50,6 +51,11 @@ test("Leads reads require exact leads:view permission and tenant scope", () => {
     permissions: ["*"],
   }).statusCode, 403);
   assert.equal(check(authorizeLeadsView, {
+    userId: "admin-2",
+    role: "Super Admin",
+    permissions: ["*"],
+  }).statusCode, 403);
+  assert.equal(check(authorizeLeadsView, {
     userId: "user-2",
     organization_id: "org-a",
     permissions: ["crm:create"],
@@ -60,31 +66,41 @@ test("Leads reads require exact leads:view permission and tenant scope", () => {
   }).statusCode, 403);
 });
 
-test("Lead writes use only existing CRM permissions", () => {
-  const check = (permission, user) => {
+test("Lead create and update require their approved exact CRM permissions", () => {
+  const check = (middleware, user) => {
     let error = null;
-    authorizeLeadPermission(permission)({ user }, {}, (nextError) => {
+    middleware({ user }, {}, (nextError) => {
       error = nextError ?? null;
     });
     return error;
   };
 
-  assert.equal(check("crm:create", {
+  assert.equal(check(authorizeLeadsCreate, {
     userId: "user-a",
     organization_id: "org-a",
     permissions: ["crm:create"],
   }), null);
-  assert.equal(check("crm:edit", {
+  assert.equal(check(authorizeLeadsEdit, {
     userId: "user-a",
     organization_id: "org-a",
     permissions: ["crm:edit"],
   }), null);
-  assert.equal(check("crm:create", {
+  assert.equal(check(authorizeLeadsCreate, {
+    userId: "user-a",
+    organization_id: "org-a",
+    permissions: ["crm:edit"],
+  }).statusCode, 403);
+  assert.equal(check(authorizeLeadsEdit, {
+    userId: "user-a",
+    organization_id: "org-a",
+    permissions: ["crm:create"],
+  }).statusCode, 403);
+  assert.equal(check(authorizeLeadsCreate, {
     userId: "admin-a",
     organization_id: "org-a",
     role: "Super Admin",
     permissions: ["*"],
-  }), null);
+  }).statusCode, 403);
 });
 
 test("lead input uses UUID identifiers and rejects client conversion and ownership fields", () => {
@@ -101,9 +117,22 @@ test("lead input uses UUID identifiers and rejects client conversion and ownersh
   assert.equal(leadCreateBodySchema.safeParse(valid).success, true);
   assert.equal(leadCreateBodySchema.safeParse({ ...valid, id: 1 }).success, false);
   assert.equal(leadCreateBodySchema.safeParse({ ...valid, organization_id: "org-b" }).success, false);
+  assert.equal(leadCreateBodySchema.safeParse({ ...valid, organizationId: "org-b" }).success, false);
+  assert.equal(leadUpdateBodySchema.safeParse({ email: "prospect@example.test", organization_id: "org-b" }).success, false);
   assert.equal(leadCreateBodySchema.safeParse({ ...valid, status: "Converted" }).success, false);
   assert.equal(leadUpdateBodySchema.safeParse({ status: "Converted" }).success, false);
   assert.equal(leadUpdateBodySchema.safeParse({ status: "New" }).success, true);
   assert.equal(nexusLeadGetBodySchema.safeParse({ leadId: valid.assignedAgentId }).success, true);
   assert.equal(nexusLeadGetBodySchema.safeParse({ leadId: 7 }).success, false);
+});
+
+test("delete and conversion routes remain disabled without treating crm:edit as authorization", () => {
+  const routes = leadRoutes.stack.filter((layer) => layer.route);
+  const deleteRoute = routes.find((layer) => layer.route.methods.delete);
+  const conversionRoute = routes.find((layer) => layer.route.path === "/:id/convert");
+
+  for (const route of [deleteRoute, conversionRoute]) {
+    assert.ok(route.route.stack.some(({ handle }) => handle.name === "rejectLeadAccess"));
+    assert.ok(!route.route.stack.some(({ handle }) => handle === authorizeLeadsEdit));
+  }
 });

@@ -1,6 +1,7 @@
 import supabase from "../../config/supabase.js";
 import { ForbiddenError, NotFoundError, fromSupabaseError } from "../../core/errors.js";
 import { buildPaginationMeta, getPaginationOptions } from "../../utils/pagination.js";
+import { assertLeadAccessAvailable } from "./lead.access.js";
 
 const requireOrganizationId = (organizationId) => {
   if (typeof organizationId !== "string" || !organizationId.trim()) {
@@ -17,6 +18,7 @@ const withOrganization = (query, organizationId) =>
 
 export const listLeads = async (query = {}, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   const pagination = getPaginationOptions(query.page, query.limit);
   let request = supabase.from("leads").select("*", { count: "exact" });
   request = withOrganization(request, tenantId);
@@ -56,8 +58,10 @@ export const listLeads = async (query = {}, organizationId) => {
 };
 
 export const getLeadById = async (id, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   let request = supabase.from("leads").select("*").eq("id", id);
-  request = withOrganization(request, organizationId);
+  request = withOrganization(request, tenantId);
   const { data, error } = await request.maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to fetch lead.");
   if (!data) throw new NotFoundError("Lead not found.");
@@ -69,19 +73,23 @@ export const getLeadById = async (id, organizationId) => {
 };
 
 export const getLeadAssignment = async (employeeId, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   const { data, error } = await supabase
     .from("profiles")
     .select("id, organization_id, full_name")
     .eq("id", employeeId)
-    .eq("organization_id", requireOrganizationId(organizationId))
+    .eq("organization_id", tenantId)
     .maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to validate lead assignment.");
   return data;
 };
 
 export const findLeadDuplicates = async ({ excludeLeadId } = {}, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   let request = supabase.from("leads").select("id, email, phone");
-  request = withOrganization(request, organizationId);
+  request = withOrganization(request, tenantId);
   if (excludeLeadId) request = request.neq("id", excludeLeadId);
   const { data, error } = await request;
   if (error) throw fromSupabaseError(error, "Failed to check for duplicate leads.");
@@ -90,6 +98,7 @@ export const findLeadDuplicates = async ({ excludeLeadId } = {}, organizationId)
 
 export const createLead = async (payload, organizationId) => {
   const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   const { data, error } = await supabase
     .from("leads")
     .insert({ ...payload, organization_id: tenantId })
@@ -100,8 +109,10 @@ export const createLead = async (payload, organizationId) => {
 };
 
 export const updateLead = async (id, payload, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   let request = supabase.from("leads").update(payload).eq("id", id);
-  request = withOrganization(request, organizationId);
+  request = withOrganization(request, tenantId);
   const { data, error } = await request.select("*").maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to update lead.");
   if (!data) throw new NotFoundError("Lead not found.");
@@ -109,8 +120,10 @@ export const updateLead = async (id, payload, organizationId) => {
 };
 
 export const deleteLead = async (id, organizationId) => {
+  const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   let request = supabase.from("leads").delete().eq("id", id);
-  request = withOrganization(request, organizationId);
+  request = withOrganization(request, tenantId);
   const { data, error } = await request.select("id").maybeSingle();
   if (error) throw fromSupabaseError(error, "Failed to delete lead.");
   if (!data) throw new NotFoundError("Lead not found.");
@@ -119,6 +132,7 @@ export const deleteLead = async (id, organizationId) => {
 
 export const convertLeadToCustomer = async (leadId, organizationId, actorId) => {
   const tenantId = requireOrganizationId(organizationId);
+  assertLeadAccessAvailable();
   const { data, error } = await supabase.rpc("convert_lead_to_customer", {
     p_lead_id: leadId,
     p_organization_id: tenantId,

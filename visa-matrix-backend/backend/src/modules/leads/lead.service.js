@@ -1,13 +1,12 @@
 import {
   AuthenticationError,
-  ConflictError,
   ForbiddenError,
   RequestValidationError,
 } from "../../core/errors.js";
 import { isSuperAdminRole } from "../../config/rbac.js";
 import { getTenantOrganizationScope } from "../../utils/tenantSecurity.js";
+import { assertLeadAccessAvailable } from "./lead.access.js";
 import {
-  convertLeadToCustomer,
   createLead,
   findLeadDuplicates,
   getLeadAssignment,
@@ -45,9 +44,11 @@ const requireLeadContext = (authContext = {}, permission) => {
   ) {
     throw new ForbiddenError(`The ${permission} permission is required.`);
   }
+  const organizationId = getTenantOrganizationScope(authContext);
+  assertLeadAccessAvailable();
   return {
     userId: authContext.userId,
-    organizationId: getTenantOrganizationScope(authContext),
+    organizationId,
   };
 };
 

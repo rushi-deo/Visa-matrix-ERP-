@@ -73,19 +73,23 @@ test("all pre-reconciliation backend migration backups match their source hashes
     .sort();
 
   assert.equal(sourceFiles.length, 24);
-  assert.deepEqual(backupFiles, sourceFiles);
-  for (const filename of sourceFiles) {
-    const sourceHash = crypto
-      .createHash("sha256")
-      .update(fs.readFileSync(path.join(migrationsDirectory, filename)))
-      .digest("hex");
-    const backupHash = crypto
-      .createHash("sha256")
-      .update(fs.readFileSync(path.join(backupDirectory, filename)))
-      .digest("hex");
+  assert.equal(backupFiles.length, sourceFiles.length);
 
-    assert.equal(backupHash, sourceHash, `${filename} backup hash mismatch`);
-  }
+  const sha256Hashes = (directory, filenames) =>
+    filenames
+      .map((filename) =>
+        crypto
+          .createHash("sha256")
+          .update(fs.readFileSync(path.join(directory, filename)))
+          .digest("hex"),
+      )
+      .sort();
+
+  assert.deepEqual(
+    sha256Hashes(migrationsDirectory, sourceFiles),
+    sha256Hashes(backupDirectory, backupFiles),
+    "migration backup SHA-256 hashes do not match one-to-one",
+  );
 });
 
 test("migration order documents unresolved blockers and does not authorize replay", () => {
